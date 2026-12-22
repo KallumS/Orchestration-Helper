@@ -29,6 +29,13 @@
         <source file="orchestration_data.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/8fd13a37b2a7493a3ed64d40c2a8db6ed6dec593/orchestration_data.lua</source>
         <source file="orchestration_composers.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/8fd13a37b2a7493a3ed64d40c2a8db6ed6dec593/orchestration_composers.lua</source>
       </version>
+      <version name="1.1" author="kallums" time="2026-12-22T19:47:49Z">
+        <changelog><![CDATA[Themes: Options → Theme shows the window in any of Kalibre's eleven colour themes. What a click changes now fades (Fades in the same menu turns them off). No line under a chosen button: its colour says it's chosen. The Text Size button is now Options, which holds Text Size, Theme and Fades.]]></changelog>
+        <source main="main" file="Orchestration Helper.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/d68809763727254a670225db618efca6b1d39321/Orchestration%20Helper.lua</source>
+        <source file="orchestration_data.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/d68809763727254a670225db618efca6b1d39321/orchestration_data.lua</source>
+        <source file="orchestration_composers.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/d68809763727254a670225db618efca6b1d39321/orchestration_composers.lua</source>
+        <source file="orchestration_look.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/d68809763727254a670225db618efca6b1d39321/orchestration_look.lua</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Orchestration Helper\par
 Turns REAPER into an offline orchestration encyclopaedia. Type an instrument, a section, a composer or a mood - trombone, string section, Bernard Herrmann, mysterious - and get the doublings, pairings and combinations the standard orchestration literature agrees on, each with a citation.\par
