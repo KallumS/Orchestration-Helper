@@ -32,7 +32,7 @@ the table can be written in the same notation as this file.
 | `frame_hover` | `#22262D` | chip hover, fold-row hover |
 | `panel2` | `#2A2F37` | search box while the pointer is over it |
 | `line` | `#3A404A` | separators, the rule under a section header |
-| `ink` | `#14171C` | text on the header buttons, the bar under a chosen one |
+| `ink` | `#14171C` | text on the header buttons |
 | `text` | `#DDE1E7` | body text, chip labels |
 | `head` | `#BFC5CE` | section headers |
 | `dim` | `#BAC0C9` | secondary text, closed fold markers (8.2:1) |
@@ -63,8 +63,7 @@ ground, so a chip's fill alone shows nothing; `edge` outlines it. The suite chec
 every chip and the search box for an edge, and the grab on its track.
 
 The Tab ring is `title`, not the accent: yellow means *on*, and a ringed control
-need not be. A chosen control carries an `ink` bar under its label as well as
-its yellow, so it does not rest on colour alone.
+need not be. A chosen control is told by its yellow, with no bar under it (0016).
 
 ## What the accent is spent on
 
@@ -140,3 +139,11 @@ and checks:
 What it cannot check is appearance. Nothing in this repo has been run inside
 REAPER, and the harness approximates font metrics, so the scheme has been applied
 but never *seen*.
+
+## In another theme
+
+The values here are the first theme's, Midnight Yellow. In the other ten
+(Options → Theme, 0016) each one is turned to the theme's as it's drawn: a
+grey along the theme's ramp by its lightness, the yellow to the theme's
+accent, any other colour keeping its hue. Write new colours from this page;
+the theme does the rest.

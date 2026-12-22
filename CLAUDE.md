@@ -249,7 +249,7 @@ this is `gfx` (`docs/apple-hig-review.md` is the page-by-page review):
 - **Text Size** 100/125/150/200%: `TEXTSIZE` indexes `TEXT_SIZES`, and
   `rescale()` sets `SCALE = RETINA * size` and remakes the fonts. Everything is
   measured through `S()`, so **every new size goes through `S()`** or it will not
-  grow. Ctrl/Cmd with `=` `-` `0` in `handle_keys`, and the **Text Size** button's
+  grow. Ctrl/Cmd with `=` `-` `0` in `handle_keys`, and the **Options** button's
   `gfx.showmenu`. Saved as a percentage under `textsize`.
 - **Controls 28 tall, 12 apart**: header buttons (laid out in `top_geometry`,
   `g.buttons`), match chips and name chips. Their labels are `F.SUB` (13).
@@ -259,7 +259,7 @@ this is `gfx` (`docs/apple-hig-review.md` is the page-by-page review):
   drawn. A new clickable thing gets a key, a `ring` call and a place in
   `build_focus`, or Tab cannot reach it. Return or Space presses; Esc and typing
   drop the ring; a click clears it.
-- **A chosen control** gets `chosen_bar` as well as the accent.
+- **A chosen control** gets the accent, with no bar under it (ADR 0016).
 - **Clicks wait 0.25 s after the menu closes** (`st.menu_closed`): a modal
   menu's click can come back late.
 
@@ -454,3 +454,13 @@ tool is for. Rules 2, 3, 4 and 6 have decision records — ADRs 0004, 0006, 0005
   *wrapped line*, so a phrase spanning a line break will not be found by a
   substring search, and section headers are drawn upper-cased. Cap the output of
   any dump: accumulating 70 frames of a long page prints thousands of lines.
+
+## Themes and fades
+
+The window is drawn in one of eleven themes, chosen in Options → Theme (0016),
+and what a click changes fades. `orchestration_look.lua` holds both.
+`M.set(theme)` and `M.turn(0xRRGGBB)` are the themes: colours stay written in
+the house scheme and are turned as they're used, so **every new colour goes
+through `turn`**. `KT_HOST` set by the host (Kalibre) means it does both
+itself. The code is the same in the whole family: change it everywhere or
+nowhere.

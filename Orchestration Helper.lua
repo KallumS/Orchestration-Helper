@@ -9,7 +9,7 @@
 
   Reads two databases from its own folder: orchestration_data.lua (instruments,
   sections, cross-group topics) and orchestration_composers.lua (composers,
-  optional).
+  optional). orchestration_look.lua, beside them, has the themes.
 
   Requires nothing but REAPER itself: no internet connection, no extensions,
   no SWS, no ReaImGui. Drawing uses REAPER's built-in gfx API.
@@ -55,6 +55,10 @@ if not ok or type(DATA) ~= "table" or type(DATA.ENTRIES) ~= "table" then
     "Orchestration Helper", 0)
   return
 end
+
+-- The themes and the fades. Without the file the window is as it always was.
+local okLook, Look = pcall(dofile, SCRIPT_DIR .. SEP .. "orchestration_look.lua")
+if not okLook or type(Look) ~= "table" then Look = nil end
 
 local ENTRIES = DATA.ENTRIES
 local SOURCES = DATA.SOURCES
@@ -265,7 +269,17 @@ local C = {
   warn_text   = hex(0xFF9E96),   -- the same warning in words: 7.6:1, the red is 3.4:1
 }
 
+-- A colour of C's, in the chosen theme (kept: a page draws the same few over and over).
+local themed, themedFor = {}, 0
+local function shown(c)
+  if not Look or Look.theme == 0 then return c end
+  if themedFor ~= Look.theme then themed, themedFor = {}, Look.theme end
+  local t = themed[c]
+  if not t then t = { Look.turn3(c[1], c[2], c[3]) }; themed[c] = t end
+  return t
+end
 local function setcol(c, a)
+  c = shown(c)
   gfx.set(c[1], c[2], c[3], a or 1)
 end
 
@@ -368,7 +382,7 @@ local st = {
   open     = {},         -- index view: family name -> true when expanded
   focus    = nil,        -- key of the control Tab has ringed, nil when none
   focusables = {},       -- what Tab can reach, rebuilt every frame
-  menu_closed = -1,      -- when the Text Size menu last closed
+  menu_closed = -1,      -- when the Options menu last closed
 }
 
 local function set_text_size(i)
@@ -660,7 +674,7 @@ local function layout(w)
       { "Tab " .. KEYNAME.backtab, "Move a white ring between the buttons, families " ..
         "and names; " .. KEYNAME.enter .. " or Space presses the one ringed." },
       { KEYNAME.bigger .. " " .. KEYNAME.smaller, "Make the text bigger or smaller, " ..
-        "up to twice the size; " .. KEYNAME.actual .. " goes back to 100%. Text Size " ..
+        "up to twice the size; " .. KEYNAME.actual .. " goes back to 100%. Options " ..
         "at the top does the same, and it is remembered." },
       { "Click a name", "Open that entry." },
       { "Click a family", "On the index, open or close it; what you leave " ..
@@ -832,25 +846,21 @@ local function ring(key, x, y, w, h)
   end
 end
 
--- A chosen control is not shown by colour alone: it also carries a short ink
--- bar under its label.
-local function chosen_bar(x, y, w, h)
-  setcol(C.ink)
-  gfx.rect(x + S(8), y + h - S(5), w - S(16), math.max(2, S(2)), 1)
-end
-
--- The Text Size menu. gfx.showmenu opens at gfx.x, gfx.y and is modal; the
--- click that chose an item can come back once it closes, so clicks are
--- ignored for a quarter of a second after (ScaleView for REAPER learned this).
-local function text_size_menu(b)
+-- The Options menu: Text Size, Theme and Fades. gfx.showmenu opens at gfx.x,
+-- gfx.y and is modal; the click that chose an item can come back once it
+-- closes, so clicks are ignored for a quarter of a second after (ScaleView for
+-- REAPER learned this).
+local function options_menu(b)
   local items = {}
   for i, p in ipairs(TEXT_SIZES) do
-    items[i] = (i == TEXTSIZE and "!" or "") .. p .. "%"
+    items[i] = (i == TEXTSIZE and "!" or "") .. (i == #TEXT_SIZES and "<" or "") .. p .. "%"
   end
   gfx.x, gfx.y = b.x, b.y + b.h
-  local pick = gfx.showmenu(table.concat(items, "|"))
+  local pick = gfx.showmenu(">Text Size|" .. table.concat(items, "|") .. (Look and Look.items() or ""))
   st.menu_closed = reaper.time_precise()
-  if pick and pick > 0 then set_text_size(pick) end
+  if not pick or pick <= 0 then return end
+  if pick <= #TEXT_SIZES then set_text_size(pick)
+  elseif Look and Look.took(pick, #TEXT_SIZES + 1) then reaper.SetExtState(EXT, "look", Look.text(), true) end
 end
 
 -- The disclosure triangle on a fold row: right-pointing when closed, down when
@@ -889,7 +899,7 @@ local function top_geometry()
         go("index", nil, true)
       end },
     { "b:help", "Help", st.view == "help", function() go("help", nil, true) end },
-    { "b:size", "Text Size", false, text_size_menu },
+    { "b:size", "Options", false, options_menu },
   }
   -- Back is named in words, not drawn as a bare "<" that would need a tooltip.
   local backw = math.max(textw("Back") + S(24), g.btn_h)
@@ -1006,7 +1016,6 @@ local function button(b)
   gfx.setfont(F.SUB)
   gfx.x, gfx.y = bx, by + math.floor((bh - gfx.texth) / 2)
   gfx.drawstr(label, 1, bx + bw, by + bh)
-  if on then chosen_bar(bx, by, bw, bh) end
   ring(b.key, bx, by, bw, bh)
   hot(bx, by, bw, bh, b.action)
 end
@@ -1093,7 +1102,6 @@ local function draw_top(g)
     setcol(sel and C.ink or (over and C.title or C.text))
     gfx.x, gfx.y = c.x, c.y + math.floor((c.h - gfx.texth) / 2)
     gfx.drawstr(c.label, 1, c.x + c.w, c.y + c.h)
-    if sel then chosen_bar(c.x, c.y, c.w, c.h) end
     ring(c.key, c.x, c.y, c.w, c.h)
     hot(c.x, c.y, c.w, c.h, c.action)
   end
@@ -1428,6 +1436,7 @@ local function num(s, dflt)
 end
 
 load_text_size()
+if Look then Look.read(reaper.GetExtState(EXT, "look")) end
 -- The smallest window that opens grows with the text size, so the header's
 -- buttons and a few lines of the page always fit when it first appears.
 local grow = TEXT_SIZES[TEXTSIZE] / 100
@@ -1485,9 +1494,11 @@ local function loop()
     st.dirty = true
   end
 
-  gfx.clear = math.floor(C.bg[1] * 255)
-            + math.floor(C.bg[2] * 255) * 256
-            + math.floor(C.bg[3] * 255) * 65536
+  local bg = shown(C.bg)
+  gfx.clear = math.floor(bg[1] * 255 + 0.5)
+            + math.floor(bg[2] * 255 + 0.5) * 256
+            + math.floor(bg[3] * 255 + 0.5) * 65536
+  if Look then Look.gfxBegin() end
 
   st.hot = {}
   local g = top_geometry()
@@ -1497,6 +1508,7 @@ local function loop()
   draw_footer(g)
   build_focus(g)
   retitle()
+  if Look then Look.gfxEnd() end
 
   handle_mouse()
   gfx.update()

@@ -719,25 +719,25 @@ do
   _H.run(4)
   check("a nonsense Text Size loads as 100%", _H.find("Help").x == helpx)
 
-  -- The Text Size button opens a menu with the current size ticked.
+  -- The Options button opens a menu with the current size ticked.
   dofile(HARNESS)
   _H.run(3)
-  local tsb = _H.find("Text Size")
+  local tsb = _H.find("Options")
   _H.menupick = 3
   _H.onframe = function(n)
     if n == 1 then _H.mouse(tsb.x + 4, tsb.y + 4, 1)
     elseif n == 2 then _H.mouse(-100, -100, 0) end
   end
   _H.run(6)
-  check("the Text Size menu lists the sizes, the current one ticked",
-        _H.menu == "!100%|125%|150%|200%", _H.menu)
+  check("the Options menu lists the sizes and the themes, the current ones ticked",
+        _H.menu:sub(1, 42) == ">Text Size|!100%|125%|150%|<200%||>Theme|!" and _H.menu:find("|<Plum Gold|!Fades$") ~= nil, _H.menu)
   check("choosing 150% from the menu sets it",
         _H.extstate()["OrchestrationHelper/textsize"] == "150")
 
   -- A click arriving just after the menu closes is the menu's own, not a new one.
   dofile(HARNESS)
   _H.run(3)
-  tsb = _H.find("Text Size")
+  tsb = _H.find("Options")
   local src = _H.find("Sources")
   _H.onframe = function(n)
     if n == 1 then _H.mouse(tsb.x + 4, tsb.y + 4, 1)
@@ -798,9 +798,7 @@ do
   local bars = rectsOf(0x14171C)
   local idx
   for _, r in ipairs(rectsOf(0xFFF200)) do if r.w > 4 then idx = r end end
-  check("the chosen button carries an ink bar, and only it", #bars == 1 and idx
-        and bars[1].x > idx.x and bars[1].x + bars[1].w < idx.x + idx.w
-        and bars[1].y > idx.y and bars[1].y < idx.y + idx.h, #bars .. " bars")
+  check("the chosen button carries no line under its label: its fill says it", #bars == 0 and idx ~= nil, #bars .. " bars")
 
   -- Tab rings a control; Return or Space presses it; Esc or typing drops it.
   local RING = rgb(0xF2F4F7)
@@ -830,7 +828,7 @@ do
 
   dofile(HARNESS)
   _H.frame()
-  _H.press(9, 6)                         -- Back, Text Size, Help, Index, Sources, Strings
+  _H.press(9, 6)                         -- Back, Options, Help, Index, Sources, Strings
   _H.press(13, 1)
   _H.run(10)
   local d = table.concat(_H.drawn(), "|")
@@ -986,7 +984,7 @@ do
   end
   narrow(function() end)
   local B = {}
-  for _, n in ipairs{ "Back", "Text Size", "Help", "Index", "Sources" } do
+  for _, n in ipairs{ "Back", "Options", "Help", "Index", "Sources" } do
     B[#B + 1] = _H.find(n)
   end
   local clash = false

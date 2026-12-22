@@ -39,3 +39,4 @@ Each record is `NNNN-short-title.md` and carries:
 | [0013](0013-window-text-follows-apples-writing-guidelines.md) | The window's text follows Apple's writing guidelines | Accepted |
 | [0014](0014-apples-hig-foundations.md) | Apple's HIG Foundations are the standard for the window | Accepted |
 | [0015](0015-mac-app-around-the-unchanged-script.md) | The Mac app runs the unchanged script | Accepted |
+| [0016](0016-the-window-in-eleven-themes.md) | The window in eleven themes, what changes fades, and no bar under a chosen button | Accepted |

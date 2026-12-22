@@ -28,7 +28,7 @@ clang "${FLAGS[@]}" build/mac.o build/host.o build/lua.o \
   -o "$APP/Contents/MacOS/Orchestration Helper"
 
 sed "s/VERSION/$VERSION/g" macos/Info.plist > "$APP/Contents/Info.plist"
-cp "Orchestration Helper.lua" orchestration_data.lua orchestration_composers.lua \
+cp "Orchestration Helper.lua" orchestration_data.lua orchestration_composers.lua orchestration_look.lua \
    "$APP/Contents/Resources/"
 cp macos/AppIcon.icns "$APP/Contents/Resources/" 2>/dev/null || true
 
