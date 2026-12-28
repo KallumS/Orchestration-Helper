@@ -397,7 +397,7 @@ handling to be exercised without launching REAPER. The checks covered:
   declared source actually cited, no source missing from the Sources page, and no
   `BERL`-only item quoting the copyrighted translation at length.
 
-207 checks; run them with `lua5.4 tests/run.lua`.
+219 checks; run them with `lua5.4 tests/run.lua`.
 
 Caveat worth stating plainly: the stand-in approximates font metrics, so it
 verifies structure and behaviour, not pixel-accurate appearance. The layout has

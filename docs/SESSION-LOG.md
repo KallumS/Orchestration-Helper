@@ -990,15 +990,26 @@ rewrite.
 - Not done: signing and notarising (needs an Apple developer account), and
   nothing has been seen on a Retina screen (the runner's display is 1x).
 
+## 6j. 28 December 2026 — Kalibre's twenty themes
+
+Versions 1.2 and 1.3. Kalibre's themes brought up to date, at the musician's wish:
+ten new ones and the earlier ones further apart in colour, then Porcelain taken
+out, which leaves twenty. Silver Lagoon has Porcelain's place, so every other
+theme kept its own place, and is still the one shown where it was chosen.
+The theme's record says how (0016).
+
+The pages were brought up to date the same day: the version, the branches
+merged since, and the number of themes.
+
+Not tried in REAPER itself yet.
+
 ## 7. What is not done
 
 - **Never run inside REAPER.** The harness approximates font metrics, so spacing,
   font choice and colour have not been seen. This is the one thing that needs a
   human with REAPER open. Expect to adjust `S()` paddings and the font sizes in
   `initfonts()`.
-- **No dark/light theme switch.** One dark theme, shared with *Starting Blocks*
-  (`COLOUR.md`). A light variant would need a second ramp and a rethink of the
-  dark-ink-on-light-controls rule, which inverts.
+- Done since: a choice of themes, five of them light (1.1 to 1.3, ADR 0016).
 - **The colour scheme has been applied but never seen.** The harness verifies the
   mechanical rules — cool greys, one accent, readable ink — and nothing about
   appearance. The hierarchy on an entry page now rests on weight and lightness
