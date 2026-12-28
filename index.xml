@@ -36,6 +36,13 @@
         <source file="orchestration_composers.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/d68809763727254a670225db618efca6b1d39321/orchestration_composers.lua</source>
         <source file="orchestration_look.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/d68809763727254a670225db618efca6b1d39321/orchestration_look.lua</source>
       </version>
+      <version name="1.2" author="kallums" time="2026-12-28T16:42:06Z">
+        <changelog><![CDATA[Twenty-one themes to choose from: ten new, and the earlier ones further apart, each with its own colour of button. Every word still reads clearly in all of them.]]></changelog>
+        <source main="main" file="Orchestration Helper.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/af4594e26bdeb54fbfdd72291443f6c050f49602/Orchestration%20Helper.lua</source>
+        <source file="orchestration_data.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/af4594e26bdeb54fbfdd72291443f6c050f49602/orchestration_data.lua</source>
+        <source file="orchestration_composers.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/af4594e26bdeb54fbfdd72291443f6c050f49602/orchestration_composers.lua</source>
+        <source file="orchestration_look.lua">https://raw.githubusercontent.com/KallumS/Orchestration-Helper/af4594e26bdeb54fbfdd72291443f6c050f49602/orchestration_look.lua</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Orchestration Helper\par
 Turns REAPER into an offline orchestration encyclopaedia. Type an instrument, a section, a composer or a mood - trombone, string section, Bernard Herrmann, mysterious - and get the doublings, pairings and combinations the standard orchestration literature agrees on, each with a citation.\par
