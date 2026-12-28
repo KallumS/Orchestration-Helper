@@ -457,7 +457,7 @@ tool is for. Rules 2, 3, 4 and 6 have decision records — ADRs 0004, 0006, 0005
 
 ## Themes and fades
 
-The window is drawn in one of eleven themes, chosen in Options → Theme (0016),
+The window is drawn in one of twenty-one themes, chosen in Options → Theme (0016),
 and what a click changes fades. `orchestration_look.lua` holds both.
 `M.set(theme)` and `M.turn(0xRRGGBB)` are the themes: colours stay written in
 the house scheme and are turned as they're used, so **every new colour goes

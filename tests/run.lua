@@ -730,7 +730,7 @@ do
   end
   _H.run(6)
   check("the Options menu lists the sizes and the themes, the current ones ticked",
-        _H.menu:sub(1, 42) == ">Text Size|!100%|125%|150%|<200%||>Theme|!" and _H.menu:find("|<Plum Gold|!Fades$") ~= nil, _H.menu)
+        _H.menu:sub(1, 42) == ">Text Size|!100%|125%|150%|<200%||>Theme|!" and _H.menu:find("|Plum Gold|Pebble Lemon|Graphite Tangerine|Gunmetal Blue|Slate Mint|Ink Azure|Chalk Apricot|Concrete Green|Steel Turquoise|Linen Meadow|<Silver Lagoon|!Fades$") ~= nil, _H.menu)
   check("choosing 150% from the menu sets it",
         _H.extstate()["OrchestrationHelper/textsize"] == "150")
 
