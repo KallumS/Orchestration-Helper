@@ -19,8 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Lua
         run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4
-      - name: Script suite
-        run: lua5.4 tests/run.lua
+      - name: Script suite and the look's suite
+        run: tests/all.sh
       - name: App core against the script
         run: |
           git clone --quiet --depth 1 --branch v5.4.7 https://github.com/lua/lua.git /tmp/lua
@@ -32,6 +32,8 @@ jobs:
           echo "$out" | grep -q '^Trombone$'
           echo "$out" | grep -q 'title "Orchestration Helper — Trombone"'
           echo "$out" | grep -q 'setting OrchestrationHelper/w = 760'
+          out=$(/tmp/sim "$PWD/Orchestration Helper.lua" 8 "Dvořák" "" @close "")
+          echo "$out" | grep -q '^Antonin Dvorak$'
 
   app:
     needs: test
