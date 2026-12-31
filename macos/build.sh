@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 
 LUA_TAG=v5.4.7
 VERSION="${VERSION:-1.0}"
+# CI passes the ref's name, which on a branch or a pull request is no version
+# ("claude/x", "9/merge") and whose slash would end the sed command below.
+[[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || VERSION=1.0
 APP="build/Orchestration Helper.app"
 
 mkdir -p build

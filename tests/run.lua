@@ -4,14 +4,29 @@
   Runs the script against the headless REAPER stand-in in harness.lua and
   checks data integrity, search ranking, rendering and interaction.
 
-      lua5.4 tests/run.lua
+      lua5.4 tests/run.lua           the whole suite, one part after another
+      lua5.4 tests/run.lua <part>    one part of it (PARTS, below)
+      tests/all.sh                   every part at once, and the look's suite
 ]]--
 
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]") or ".")
 local HARNESS = HERE .. "/harness.lua"
 
+-- Each check belongs to exactly one part, so the parts add up to the suite.
+local PARTS = { rest = true, search = true, compare = true,
+                saved = true, ["760x680"] = true,
+                ["470x380"] = true, ["1400x900"] = true }
+local PART = arg and arg[1]
+if PART and not PARTS[PART] then
+  print("no such part: " .. PART)
+  os.exit(2)
+end
+local function part(name) return not PART or PART == name end
+
 local pass, fail = 0, 0
+local counting = part("rest")
 local function check(name, cond, detail)
+  if not counting then return end
   if cond then
     pass = pass + 1
   else
@@ -204,15 +219,66 @@ local cases = {
   {"comic", "Playful, Funny"}, {"sad", "Sad, Melancholy, Poignant"},
   {"melancholy", "Sad, Melancholy, Poignant"},
 }
-for _, c in ipairs(cases) do
-  local got = topmatch(c[1])
-  check(("query %q"):format(c[1]), got == c[2], "got " .. got)
+-- Words that are nobody's name: techniques and descriptions, found in the text.
+-- Every one of these used to land somewhere irrelevant, or could.
+local text_cases = {
+  {"mute", "Brass Section"}, {"muted brass", "Brass Section"},
+  {"con sordino", "Brass Section"}, {"stopped horns", "Horn"},
+  {"arco", "Pizzicato"}, {"glissando", "Harp"}, {"gliss", "Harp"},
+  {"dark", "Funereal"}, {"divisi", "String Section"},
+  -- accents: typed or not, whole or as a separate mark
+  {"Dvořák", "Antonin Dvorak"}, {"Rózsa", "Miklos Rozsa"},
+  {"Saint-Saëns", "Camille Saint-Saens"}, {"Léo Delibes", "Leo Delibes"},
+  {"Dvor\u{30C}a\u{301}k", "Antonin Dvorak"},
+}
+for _, c in ipairs(text_cases) do cases[#cases + 1] = c end
+if part("search") then
+  counting = true
+  for _, c in ipairs(cases) do
+    local got = topmatch(c[1])
+    check(("query %q"):format(c[1]), got == c[2], "got " .. got)
+  end
+
+  -- What must NOT come first: a typo's guess where the text has the word.
+  for _, c in ipairs{ {"mute", "Flute"}, {"arco", "Harp"}, {"dark", "Harp"},
+                      {"warm", "Harp"}, {"trill", "Alexandre Desplat"} } do
+    local got = topmatch(c[1])
+    check(("query %q is not %s"):format(c[1], c[2]), got ~= c[2])
+  end
+
+  local s = scenario(function() _H.type("mute") end, 8)
+  check("a match in the text says where it is",
+        s:find("Found under “Stopped and muted brass”", 1, true) ~= nil)
+  s = scenario(function() _H.type("trombone") end, 8)
+  check("a match by name needs no reason", s:find("Found under", 1, true) == nil)
+
+  -- the cursor steps over a whole accented letter, never into its bytes
+  local function box(feed)
+    dofile(HARNESS)
+    feed()
+    local drawn = _H.run(12)
+    local last
+    for _, d in ipairs(drawn) do
+      if d:find("^z") then last = d end
+    end
+    return last
+  end
+  check("Backspace takes a whole accented letter",
+        box(function() _H.type("zzé"); _H.press(8) end) == "zz")
+  check("Left then Delete takes a whole accented letter",
+        box(function() _H.type("zzé"); _H.press(_H.K("left")); _H.press(_H.K("del")) end) == "zz")
+  check("Left steps over a whole accented letter",
+        box(function() _H.type("zzé"); _H.press(_H.K("left")); _H.type("a") end) == "zzaé")
+  check("a Latin-1 key code is taken too",
+        box(function() _H.type("zz"); _H.press(0xE9) end) == "zzé")
 end
 
 ------------------------------------------------------------------------------
 section("Rendering")
 ------------------------------------------------------------------------------
 for _, sz in ipairs{ {760, 680}, {470, 380}, {1400, 900} } do
+  if not part(("%dx%d"):format(sz[1], sz[2])) then goto next_size end
+  counting = true
   local errors, thin = 0, 0
   for _, e in ipairs(D.ENTRIES) do
     dofile(HARNESS)
@@ -225,6 +291,172 @@ for _, sz in ipairs{ {760, 680}, {470, 380}, {1400, 900} } do
   check(("all %d entries render at %dx%d"):format(#D.ENTRIES, sz[1], sz[2]),
         errors == 0 and thin == 0,
         ("%d errors, %d thin"):format(errors, thin))
+  ::next_size::
+end
+
+------------------------------------------------------------------------------
+section("Comparing two instruments (ADR 0018)")
+------------------------------------------------------------------------------
+if part("compare") then
+  counting = true
+  -- a tall window, so the whole page is drawn
+  local function page(q, w)
+    dofile(HARNESS)
+    gfx.init = (function(real) return function(n, _, _, ...)
+      return real(n, w or 1100, 9000, ...) end end)(gfx.init)
+    _H.type(q)
+    _H.run(12 + #q)
+    local last, out = 0, {}
+    for _, p in ipairs(_H.placed()) do last = math.max(last, p.frame) end
+    for _, p in ipairs(_H.placed()) do if p.frame == last then out[#out + 1] = p.s end end
+    return table.concat(out, " | "), _H.title
+  end
+  local function count(s, what)
+    local _, n = s:gsub(what:gsub("%p", "%%%0"), "")
+    return n
+  end
+
+  local t, title = page("oboe vs clarinet")
+  check("X vs Y opens a comparison", title == "Orchestration Helper — Oboe and Clarinet", title)
+  check("the comparison has its three parts", t:find("PAIRINGS IN UNISON", 1, true)
+        and t:find("RELATIVE STRENGTH", 1, true) and t:find("SIDE BY SIDE", 1, true) ~= nil)
+  check("equal woodwind balance", t:find("1 Oboe = 1 Clarinet", 1, true) ~= nil)
+  check("advice on both pages is shown once", count(t, "Flute + Oboe") + count(t, "Flute + Clarinet") == 1,
+        "got " .. count(t, "Flute + Oboe") + count(t, "Flute + Clarinet"))
+  for _, q in ipairs{ "compare oboe with clarinet", "compare oboe and clarinet",
+                      "oboe versus clarinett" } do
+    local _, got = page(q)
+    check(("%q compares too"):format(q), got == title, got)
+  end
+
+  t = page("trumpet vs clarinet")
+  check("the balance ratio is worked out", t:find("1 Trumpet = 4 Clarinets", 1, true) ~= nil)
+  t = page("oboe vs bassoon")
+  local warn, side = t:find("USE SPARINGLY", 1, true), t:find("RELATIVE STRENGTH", 1, true)
+  check("a warning about the pair stays a warning",
+        warn and side and t:find("Very seldom found", 1, true) > warn)
+  t = page("english horn vs trombone")
+  check("no ratio for an instrument the ratio leaves out",
+        t:find("Equal families", 1, true) and not t:find("English Horn = ", 1, true))
+  t = page("flute vs castanets")
+  check("a pair no source names says so", t:find("don’t name these two together", 1, true) ~= nil)
+  t = page("horn vs flute")
+  check("an English horn is not a horn", not t:find("Eng horn", 1, true), t)
+  t = page("oboe vs clarinet", 460)
+  check("a narrow window stacks the two", count(t, "| Oboe | ") > 2)
+  local _, plain = page("strings and brass")
+  check("“and” alone is still a search", plain == "Orchestration Helper — Strings + Brass", plain)
+
+  -- every instrument, against the next one along
+  local list, bad = {}, {}
+  for _, e in ipairs(D.ENTRIES) do if e.kind == "instrument" then list[#list + 1] = e end end
+  for i, e in ipairs(list) do
+    local o = list[i % #list + 1]
+    local ok, text = pcall(page, e.id:gsub("_", " ") .. " vs " .. o.name)
+    if not ok or not text:find("SIDE BY SIDE", 1, true) then bad[#bad + 1] = e.id end
+  end
+  check("every instrument compares", #bad == 0, table.concat(bad, " "))
+
+  -- by mouse: page, Compare With…, a name; then Back twice
+  dofile(HARNESS)
+  _H.type("oboe")
+  local function press(frame, label)
+    return function(n)
+      if n == frame then
+        local at = _H.find(label)
+        if at then _H.mouse(at.x + 4, at.y + 4, 1) end
+      elseif n == frame + 1 then _H.mouse(-100, -100, 0) end
+    end
+  end
+  local titles = {}
+  local steps = { press(8, "Compare With…"), press(12, "Viola"), press(16, "Back") }
+  _H.onframe = function(n)
+    for _, f in ipairs(steps) do f(n) end
+    titles[n] = _H.title
+  end
+  _H.run(22)
+  check("Compare With… offers the others", titles[11] == "Orchestration Helper — Compare Oboe", titles[11])
+  check("a name there opens the comparison", titles[15] == "Orchestration Helper — Oboe and Viola", titles[15])
+  check("Back returns to the page", titles[20] == "Orchestration Helper — Oboe", titles[20])
+end
+
+------------------------------------------------------------------------------
+section("Favourites and recent (ADR 0019)")
+------------------------------------------------------------------------------
+if part("saved") then
+  counting = true
+  local EXTN = "OrchestrationHelper/"
+  -- a run that starts from what an earlier one saved
+  local function fresh(set)
+    dofile(HARNESS)
+    for k, v in pairs(set or {}) do _H.extstate()[EXTN .. k] = v end
+  end
+  local function has(s) return _H.find(s) ~= nil end
+  local function get(k) return _H.extstate()[EXTN .. k] end
+  local function click_at(frame, label)
+    _H.onframe = function(n)
+      if n == frame then
+        local at = _H.find(label)
+        if at then _H.mouse(at.x + 4, at.y + 4, 1) end
+      elseif n == frame + 1 then _H.mouse(-100, -100, 0) end
+    end
+  end
+
+  fresh(); _H.run(4)
+  check("a first run shows neither list", not has("FAVOURITES") and not has("RECENT"))
+
+  fresh(); _H.type("oboe"); click_at(8, "Add to Favourites"); _H.run(14)
+  check("Add to Favourites saves the page", get("favourites") == "oboe", get("favourites"))
+  check("the button then offers to remove it", has("Remove from Favourites"))
+  _H.onframe = nil; _H.run(4)
+  check("the next run lists it on the index", has("FAVOURITES") and has("Oboe"))
+  _H.type("oboe"); click_at(8, "Remove from Favourites"); _H.run(14)
+  check("Remove from Favourites takes it out", get("favourites") == "", get("favourites"))
+
+  local function ctrl_d(q)
+    _H.type(q); _H.frame(); _H.frame()
+    _H.onframe = function(n)
+      if n == 5 then _H.mouse(-100, -100, 4); _H.keys{ 4 }
+      elseif n == 6 then _H.mouse(-100, -100, 0) end
+    end
+    _H.run(12)
+    _H.onframe = nil
+  end
+  fresh(); ctrl_d("oboe vs clarinet")
+  check("Ctrl+D keeps a comparison", get("favourites") == "clarinet/oboe", get("favourites"))
+  ctrl_d("clarinet vs oboe")
+  check("the same pair the other way round is the same page", get("favourites") == "", get("favourites"))
+  fresh{ favourites = "clarinet/oboe" }; click_at(3, "Clarinet and Oboe"); _H.run(8)
+  check("a kept comparison opens", _H.title == "Orchestration Helper — Clarinet and Oboe", _H.title)
+
+  fresh{ favourites = "gone\tharp\tgone/oboe" }; _H.run(4)
+  check("a page no longer there is not shown", has("Harp") and not has("gone"))
+  _H.type("oboe"); click_at(8, "Add to Favourites"); _H.run(14)
+  check("nor forgotten", get("favourites") == "gone\tharp\tgone/oboe\toboe", get("favourites"))
+
+  fresh(); _H.type("oboe"); _H.run(40)
+  check("a page passed over is not recent", (get("recent") or "") == "", get("recent"))
+  fresh(); _H.type("oboe"); _H.run(80)
+  check("a page stopped at is", get("recent") == "oboe", get("recent"))
+  fresh{ recent = "a\tb\tc\toboe\td\te\tf\tg" }; _H.type("oboe"); _H.run(80)
+  check("a page visited again moves to the front", get("recent") == "oboe\ta\tb\tc\td\te\tf\tg", get("recent"))
+  fresh{ recent = "a\tb\tc\td\te\tf\tg\th" }; _H.type("oboe"); _H.run(80)
+  check("only the last eight are kept", get("recent") == "oboe\ta\tb\tc\td\te\tf\tg", get("recent"))
+
+  fresh{ recent = "oboe\tharp", favourites = "harp" }; _H.run(4)
+  local harps = 0
+  for _, p in ipairs(_H.placed()) do if p.s == "Harp" and p.frame == 1 then harps = harps + 1 end end
+  check("a favourite isn't listed twice", has("RECENT") and harps == 1, "got " .. harps)
+  click_at(3, "Clear Recent"); _H.run(8)
+  check("Clear Recent empties it and leaves the favourites",
+        get("recent") == "" and get("favourites") == "harp")
+  _H.onframe = nil
+end
+
+counting = part("rest")
+if not counting then
+  print(("\n%d passed, %d failed"):format(pass, fail))
+  os.exit(fail == 0 and 0 or 1)
 end
 
 for _, sz in ipairs{ {200, 150}, {120, 120}, {60, 400}, {3000, 200} } do
@@ -332,6 +564,19 @@ end
 ------------------------------------------------------------------------------
 section("Citation precision")
 ------------------------------------------------------------------------------
+do -- a source nobody read in full says so in the window, and only that one
+  local pend = {}
+  for tag, src in pairs(D.SOURCES) do if src.pending then pend[#pend + 1] = tag end end
+  table.sort(pend)
+  check("the pending sources are the three not read in full",
+        table.concat(pend, " ") == "FILM MOD OMT", table.concat(pend, " "))
+  local z = scenario(function() _H.type("zimmer") end, 8)
+  check("an item resting on a pending source is marked",
+        z:find("FILM · Pending", 1, true) ~= nil)
+  local t = scenario(function() _H.type("trombone") end, 8)
+  check("an item cited by page is not", t:find("RK p%.[%d%-–]+ · Pending") == nil)
+end
+
 -- A tag-only source is honest; a tag-only source that has been read in full is
 -- just an un-upgraded citation. These two were upgraded when their texts
 -- arrived, so a bare tag is now a mistake and the suite says so.
@@ -748,14 +993,14 @@ do
   _H.clear_drawn()
   _H.run(8)
   check("a click straight after the menu is ignored",
-        table.concat(_H.drawn(), "|"):find("Every statement", 1, true) == nil)
+        table.concat(_H.drawn(), "|"):find("Every item in this", 1, true) == nil)
   _H.onframe = function(n)
     if n == 2 then _H.mouse(src.x + 4, src.y + 4, 1)
     elseif n == 3 then _H.mouse(-100, -100, 0) end
   end
   _H.run(8)
   check("a click a moment later works",
-        table.concat(_H.drawn(), "|"):find("Every statement", 1, true) ~= nil)
+        table.concat(_H.drawn(), "|"):find("Every item in this", 1, true) ~= nil)
   _H.onframe = nil
 
   -- Controls are 28 points tall, 12 apart; the chosen one carries an ink bar.

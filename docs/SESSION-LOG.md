@@ -1003,6 +1003,30 @@ merged since, and the number of themes.
 
 Not tried in REAPER itself yet.
 
+## 6k. 30 December 2026 — an outside review, comparing, favourites
+
+Another service reviewed the app. Its findings held up, and pull request 10 acts
+on them.
+
+- **Search** guessed at typos before reading the text, so "mute" opened Flute and
+  "arco" Harp (through "arpa"). Now the text comes first (0017). Checked against
+  1,326 generated typos: two got worse, "vice" and "strings and bass".
+- **The 136 claims** from sources never read in full are marked Pending in the
+  window. They are labelled, not verified.
+- **Accents** can be typed and pasted. **The Mac build** no longer breaks on a
+  branch name with a slash. **CI** runs the themes' suite too, and `tests/all.sh`
+  runs everything in parallel.
+- **Comparing two instruments** (0018), from cited items only. The review also
+  asked for overlapping ranges; the databases don't have them.
+- **Favourites and recent pages** (0019).
+- **The Mac build had been dead since early November**: GitHub retired `macos-14`,
+  and shows such runs as *cancelled*, not failed. It builds on `macos-26` now. A
+  cancelled run may also only mean that no Mac was free: read its annotations.
+
+Left undone, on purpose: no release (`index.xml` still offers 1.3), no copy sent to
+Kalibre, and the review's search by intention ("colder strings"), which needs new
+cited content and not only code.
+
 ## 7. What is not done
 
 - **Never run inside REAPER.** The harness approximates font metrics, so spacing,
@@ -1018,7 +1042,6 @@ Not tried in REAPER itself yet.
   on for this, so a family snaps open. Not worth fixing.
 - **HiDPI is written but untested.** `gfx.ext_retina` is read and `SCALE`
   recomputed when it changes; behaviour on a real Retina display is unverified.
-- **No PR opened.** The branch is pushed; the user did not ask for a pull request.
 - **Belkin's musical examples are not represented.** The craft and character
   entries carry his principles and his repertoire pointers, but his own notated
   examples — the ones with audio on his site — could not be extracted from the
@@ -1052,8 +1075,7 @@ Not tried in REAPER itself yet.
   flutter tongue), which are currently scattered through instrument pages rather
   than collected, and which Belkin's contrast scale and the new spectrum entry
   would organise well; more of Hugill's repertoire index, which has far more
-  scorings than the *Where to Hear These Combinations* entry uses; a favourites or
-  history list; the omitted composers, if sources can be reached.
+  scorings than the *Where to Hear These Combinations* entry uses; the omitted composers, if sources can be reached.
 
 ---
 

@@ -27,6 +27,7 @@
     F1              help
     Tab / Shift+Tab move between buttons, families and names (Return or
                     Space presses the one ringed)
+    Ctrl + D        add the page to Favourites, or remove it (Cmd on a Mac)
     Ctrl + = / - / 0  text bigger, smaller, back to 100% (Cmd on a Mac)
 ]]--
 
@@ -81,14 +82,33 @@ end
 
 local BY_ID, KEYS = {}, {}
 
+-- Accented letters as their plain ones, so "Dvořák" and "dvorak" are the same
+-- search. Bytes, not patterns over characters: Lua's %w and lower() know ASCII.
+local PLAIN = {}
+for plain, list in pairs{
+  a = "àáâãäåāăąÀÁÂÃÄÅĀĂĄ", ae = "æÆ", c = "çćĉċčÇĆĈĊČ", d = "ďđðĎĐÐ",
+  e = "èéêëēĕėęěÈÉÊËĒĔĖĘĚ", g = "ĝğġģĜĞĠĢ", h = "ĥħĤĦ",
+  i = "ìíîïĩīĭįıÌÍÎÏĨĪĬĮİ", j = "ĵĴ", k = "ķĶ", l = "ĺļľŀłĹĻĽĿŁ",
+  n = "ñńņňÑŃŅŇ", o = "òóôõöøōŏőÒÓÔÕÖØŌŎŐ", oe = "œŒ", r = "ŕŗřŔŖŘ",
+  s = "śŝşšŚŜŞŠ", ss = "ß", t = "ţťŧŢŤŦ", u = "ùúûüũūŭůűųÙÚÛÜŨŪŬŮŰŲ",
+  w = "ŵŴ", y = "ýÿŷÝŶŸ", z = "źżžŹŻŽ" } do
+  for ch in list:gmatch("[\xC3-\xC5][\x80-\xBF]") do PLAIN[ch] = plain end
+end
+local function unaccent(s)
+  s = tostring(s)
+  if not s:find("[\xC3-\xCD]") then return s end
+  s = s:gsub("\xCC[\x80-\xBF]", ""):gsub("\xCD[\x80-\xAF]", "")  -- combining marks
+  return (s:gsub("[\xC3-\xC5][\x80-\xBF]", PLAIN))
+end
+
 -- Fold a string down to bare lowercase letters and digits so that
 -- "Cor Anglais", "cor-anglais" and "COR ANGLAIS!" all match.
 local function fold(s)
-  return (tostring(s):lower():gsub("[^%w]+", ""))
+  return (unaccent(s):lower():gsub("[^%w]+", ""))
 end
 -- Same, but keep single spaces, for word-by-word matching.
 local function foldw(s)
-  local t = tostring(s):lower():gsub("[^%w]+", " ")
+  local t = unaccent(s):lower():gsub("[^%w]+", " ")
   return (t:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
@@ -111,20 +131,6 @@ for i, en in ipairs(ENTRIES) do
   for _, a in ipairs(en.aliases or {}) do addkey(a) end
   -- The family name is searchable too ("brass", "woodwind" ...), but weakly.
   if en.family then addkey(en.family, 25) end
-
-  -- Flattened prose, built once, so the fallback search over the body text
-  -- costs nothing per keystroke.
-  local parts = { foldw(en.summary or "") }
-  for _, f in ipairs(en.facts or {}) do
-    parts[#parts + 1] = foldw(f[1]) .. " " .. foldw(f[2])
-  end
-  for _, sec in ipairs(en.sec or {}) do
-    parts[#parts + 1] = foldw(sec[1])
-    for _, it in ipairs(sec[2]) do
-      parts[#parts + 1] = foldw(it[1]) .. " " .. foldw(it[2] or "")
-    end
-  end
-  en.haystack = table.concat(parts, " ")
 end
 
 -- Composer entries name the instruments they are known for; turn that round so
@@ -162,30 +168,159 @@ local function editdist(a, b, cap)
   return prev[lb]
 end
 
--- Rank every entry against the query. Lower score = better.
+-- THE TEXT OF THE ENTRIES, for words that are no entry's name: "mute", "trill".
+
+-- Bring a word to its stem, so "mute" finds "muted" and "horn" finds "horns".
+-- Crude, but both sides go through it, so it only has to be consistent.
+local STEMS = {}
+local function stem(w)
+  local s = STEMS[w]
+  if s then return s end
+  s = w
+  for _, suffix in ipairs{ "ing", "ed", "es", "s" } do
+    local cut = s:sub(1, -#suffix - 1)
+    if #cut >= 3 and s:sub(-#suffix) == suffix and cut:find("[aeiouy]") then
+      s = cut
+      if #s > 3 and s:sub(-1) == s:sub(-2, -2) then s = s:sub(1, -2) end  -- stopp(ed)
+      break
+    end
+  end
+  if #s > 3 and s:sub(-1) == "e" then s = s:sub(1, -2) end
+  STEMS[w] = s
+  return s
+end
+local function stems(s)
+  local out = {}
+  for w in foldw(s):gmatch("%S+") do out[#out + 1] = stem(w) end
+  return " " .. table.concat(out, " ") .. " "
+end
+
+-- The same technique under another name. Translations and abbreviations only: a
+-- word here must mean the word it points to, never merely suggest it.
+local SYNONYMS = {
+  consordino = "muted", consordini = "muted", consord = "muted",
+  sordino = "muted", sordini = "muted", sord = "muted",
+  gliss = "glissando", glissandi = "glissando", trem = "tremolo",
+  sulpont = "sul ponticello", flatterzunge = "flutter", frullato = "flutter",
+  gestopft = "stopped", bouche = "stopped",
+}
+local SMALL_WORDS = { a = true, an = true, ["and"] = true, ["for"] = true,
+  ["in"] = true, of = true, on = true, the = true, to = true, with = true }
+
+-- Every heading, item, fact and summary, stemmed. Built the first time a search
+-- needs it, then kept: a search for a name never pays for it.
+local PASSAGES
+local function passages()
+  if PASSAGES then return PASSAGES end
+  PASSAGES = {}
+  for _, en in ipairs(ENTRIES) do
+    local list = {}
+    local function add(score, text, where, item)
+      list[#list + 1] = { score = score, text = stems(text),
+                          raw = " " .. foldw(text) .. " ", where = where, item = item }
+    end
+    add(54, en.summary or "")
+    for _, f in ipairs(en.facts or {}) do add(54, f[1] .. " " .. f[2], f[1]) end
+    for _, sec in ipairs(en.sec or {}) do
+      add(50, sec[1], sec[1])
+      for _, it in ipairs(sec[2]) do
+        add(52, it[1], sec[1], it[1])
+        add(56, it[1] .. " " .. (it[2] or ""), sec[1], it[1])
+      end
+    end
+    PASSAGES[#PASSAGES + 1] = { entry = en, list = list }
+  end
+  return PASSAGES
+end
+
+-- Bid for every entry whose text has all the query's words in one passage: a
+-- heading beats an item's label, which beats a mention. Within each, the entry
+-- that says more about it comes first, and an instrument or topic comes before
+-- a composer. `partial` lets the last word be only the start of one. Returns
+-- true if the words stand in the text exactly as typed, so aren't misspelt.
+local function search_text(qw, bid, partial)
+  qw = SYNONYMS[(qw:gsub(" ", ""))] or qw
+  local words = {}
+  for w in qw:gmatch("%S+") do
+    if not SMALL_WORDS[w] then words[#words + 1] = w end
+  end
+  if #words == 0 then return false end
+  local exact = false
+  local function has(p)
+    for i, w in ipairs(words) do
+      if partial and i == #words then
+        if not p.raw:find(" " .. w, 1, true) then return false end
+      elseif not p.text:find(" " .. stem(w) .. " ", 1, true) then
+        return false
+      end
+    end
+    return true
+  end
+  for _, page in ipairs(passages()) do
+    local first, n = nil, 0
+    for _, p in ipairs(page.list) do
+      if has(p) then
+        n = n + 1
+        if not exact then
+          exact = true
+          for _, w in ipairs(words) do
+            if not p.raw:find(" " .. w .. " ", 1, true) then exact = false end
+          end
+        end
+        if not first or p.score < first.score then first = p end
+      end
+    end
+    if first then
+      local composer = (page.entry.family or ""):find("Composers", 1, true)
+      bid(page.entry, first.score + (partial and 20 or 0)
+                      + (composer and 1 or 0) - math.min(n, 9) / 10, first)
+    end
+  end
+  return exact
+end
+
+-- Rank every entry against the query. Lower score = better. Also returns, for
+-- each entry found by its text rather than its name, the passage that matched.
+--   0-48   its name, an alias or its family
+--   49     a name one typo away, if the words as typed are nowhere in the text
+--   50-57  its text: heading, label, summary, detail
+--   59     the middle of a name ("low" in "glowing")
+--   60-63  a name with a typo or two
+--   70-77  its text, the last word half typed
 local function search(query)
   local q = fold(query)
   local qw = foldw(query)
-  if #q == 0 then return {} end
+  if #q == 0 then return {}, {} end
 
-  local best = {}   -- entry.index -> score
-  local function bid(en, score)
+  local best, why = {}, {}   -- entry.index -> score; entry.id -> passage
+  local function bid(en, score, passage)
     local k = en.index
-    if best[k] == nil or score < best[k] then best[k] = score end
+    if best[k] == nil or score < best[k] then
+      best[k] = score
+      why[en.id] = passage
+    end
   end
 
+  local named = false        -- did the query name something?
+  local weak = {}            -- typos, and hits in the middle of a word
   for _, k in ipairs(KEYS) do
     local key, words, pen = k.key, k.words, k.pen
     if key == q then
-      bid(k.entry, 0 + pen)                           -- exact
+      bid(k.entry, 0 + pen); named = true             -- exact
     elseif key:sub(1, #q) == q then
       bid(k.entry, 10 + pen + (#key - #q) / 100)      -- key starts with query
+      named = true
     elseif #key > 2 and q:sub(1, #key) == key and #key >= #q * 0.6 then
       -- query starts with the key, and the key is most of the query, so
       -- "bass" does not claim a query of "bassson"
-      bid(k.entry, 24 + pen)
+      bid(k.entry, 24 + pen); named = true
     elseif key:find(q, 1, true) then
-      bid(k.entry, 30 + pen + (#key - #q) / 100)      -- key contains query
+      local s = 30 + pen + (#key - #q) / 100          -- key contains query
+      if (" " .. words):find(" " .. qw, 1, true) then
+        bid(k.entry, s); named = true
+      else
+        weak[#weak + 1] = { k.entry, s, 59 + pen / 100 }
+      end
     else
       -- every query word appears somewhere in the key's words
       local all, n = true, 0
@@ -194,21 +329,26 @@ local function search(query)
         if not words:find(w, 1, true) then all = false end
       end
       if all and n > 0 then
-        bid(k.entry, 34 + pen)
+        bid(k.entry, 34 + pen); named = true
       elseif #q >= 4 then
         local d = editdist(q, key, 2)                 -- typo tolerance
-        if d <= 2 then bid(k.entry, 40 + pen + d) end
+        if d <= 2 then
+          weak[#weak + 1] = { k.entry, 40 + pen + d, 60 + pen / 100 + d, d }
+        end
       end
     end
   end
 
-  -- Last resort: look inside the prose, so "stopped horns" or "glissando"
-  -- finds the entries that discuss it.
-  if next(best) == nil and #q >= 4 then
-    for _, en in ipairs(ENTRIES) do
-      if en.haystack:find(qw, 1, true) then bid(en, 60) end
-    end
+  -- Nothing by that name: read the text before guessing at a typo, or "mute" is
+  -- taken for a misspelt flute.
+  -- Only words the text really has get that benefit: "bels" is a typo.
+  local exact = not named and #q >= 3 and search_text(qw, bid)
+  for _, w in ipairs(weak) do
+    local s = named and w[2] or w[3]
+    if not named and not exact and w[4] == 1 then s = 49 + (s - 61) end
+    bid(w[1], s)
   end
+  if next(best) == nil and #q >= 4 then search_text(qw, bid, true) end
 
   local out = {}
   for idx, score in pairs(best) do out[#out + 1] = { e = ENTRIES[idx], s = score } end
@@ -218,7 +358,204 @@ local function search(query)
   end)
   local res = {}
   for i = 1, math.min(#out, 40) do res[i] = out[i].e end
-  return res
+  return res, why
+end
+
+------------------------------------------------------------------------------
+-- COMPARING TWO INSTRUMENTS (ADR 0018)
+------------------------------------------------------------------------------
+
+-- "English Horn (Cor Anglais)" -> "English Horn"
+local function short(en)
+  return (en.name:gsub("%s*%b()", ""):gsub(" in the Orchestra$", ""))
+end
+
+-- Every way the text names an instrument -> its id. The longest name wins, so
+-- "Eng horn" is never a horn. Words that usually mean something else in a
+-- sentence (a bass line, the marking piano) are left out.
+local NAMES, LONGEST = {}, 1
+do
+  local vague = { bass = true, contra = true, piano = true, drums = true,
+                  cor = true, keyboard = true }
+  local function name(s, id)
+    s = foldw(s)
+    if s == "" or vague[s] then return end
+    NAMES[s] = NAMES[s] or id
+    local _, spaces = s:gsub(" ", "")
+    LONGEST = math.max(LONGEST, spaces + 1)
+  end
+  for _, en in ipairs(ENTRIES) do
+    if en.kind == "instrument" then
+      name(short(en), en.id)
+      for _, a in ipairs(en.aliases or {}) do name(a, en.id) end
+    end
+  end
+  for s, id in pairs{ fag = "bassoon", ["d basses"] = "doublebass",
+      ["english horns"] = "englishhorn", ["bass clarinets"] = "bassclarinet",
+      ["contrabass trombone"] = "trombone", ["side drums"] = "sidedrum" } do
+    name(s, id)
+  end
+end
+
+-- The set of instruments a text names.
+local function named_in(text)
+  local words, found = {}, {}
+  for w in foldw(text):gmatch("%S+") do words[#words + 1] = w end
+  local i = 1
+  while i <= #words do
+    local step = 1
+    for n = math.min(LONGEST, #words - i + 1), 1, -1 do
+      local id = NAMES[table.concat(words, " ", i, i + n - 1)]
+      if id then
+        found[id] = true
+        step = n
+        break
+      end
+    end
+    i = i + step
+  end
+  -- the instrument, not the marking: only in a list of what is combined
+  if text:find("+", 1, true) and foldw(text):find("%f[%w]piano%f[%W]") then
+    found.piano = true
+  end
+  return found
+end
+
+-- What the pages say about two instruments together: a list of
+-- { title, items = {{label, detail, cite}} }, warnings last. An item counts when
+-- its label names the other instrument; one that only mentions it in passing
+-- goes under a heading that says so.
+local function together(a, b)
+  local groups, by_title, seen = {}, {}, {}
+  local PASSING = "Also mentioned together"
+  local function warns(title) return title:lower():find("sparingly", 1, true) end
+  -- `from` is the entry the item is on. Both pages often carry the same advice:
+  -- the same instruments from the same place in the same source, met again on
+  -- another page, is one item, and the fuller wording stays. A warning is never
+  -- folded into a suggestion.
+  local function add(title, label, it, from)
+    local names = named_in(it[1])
+    names[from.id] = from.kind == "instrument" or names[from.id]
+    local ids = {}
+    for id in pairs(names) do ids[#ids + 1] = id end
+    table.sort(ids)
+    local cite = (it[3] or ""):match("^%u+ p%.%d+") or (it[3] or ""):match("^[^;]*")
+    local key = table.concat(ids, " ") .. "|" .. cite .. "|" .. tostring(warns(title))
+    local had = seen[key]
+    if had and had.from ~= from then
+      if #(it[2] or "") > #(had.item[2] or "") then
+        had.item[1], had.item[2], had.item[3] = label, it[2], it[3]
+      end
+      return
+    end
+    local g = by_title[title]
+    if not g then
+      g = { title = title, items = {} }
+      by_title[title] = g
+      groups[#groups + 1] = g
+    end
+    local item = { label, it[2], it[3] }
+    g.items[#g.items + 1] = item
+    seen[key] = { from = from, item = item }
+  end
+  local function scan(passing)
+    for _, pair in ipairs{ { a, b }, { b, a } } do
+      local here, other = pair[1], pair[2]
+      for _, sec in ipairs(here.sec or {}) do
+        for _, it in ipairs(sec[2]) do
+          local label = named_in(it[1])
+          local detail = named_in(it[2] or "")
+          if (passing and detail[other.id] and not label[other.id])
+             or (not passing and label[other.id]) then
+            local text = it[1]
+            if text:sub(1, 1) == "+" then
+              text = label[here.id] and text:gsub("^%+%s*", "") or short(here) .. " " .. text
+            elseif not label[here.id] then text = short(here) .. ": " .. text end
+            add(passing and not warns(sec[1]) and PASSING or sec[1], text, it, here)
+          end
+        end
+      end
+    end
+    -- the pages about combining, where nothing says whose page it is
+    for _, en in ipairs(ENTRIES) do
+      if en.family == "Combining" or en.kind == "section" then
+        for _, sec in ipairs(en.sec or {}) do
+          for _, it in ipairs(sec[2]) do
+            local f = named_in(it[1])
+            if not passing and f[a.id] and f[b.id] then add(sec[1], it[1], it, en) end
+          end
+        end
+      end
+    end
+  end
+  scan(false)
+  scan(true)
+  local out = {}
+  for _, w in ipairs{ false, true } do
+    for _, g in ipairs(groups) do
+      if g.title ~= PASSING and (warns(g.title) ~= nil) == w then out[#out + 1] = g end
+    end
+    if not w and by_title[PASSING] then out[#out + 1] = by_title[PASSING] end
+  end
+  return out
+end
+
+-- How the two weigh against each other: the balance ratio where it covers both
+-- (`ratio` in the data), else what the balance page says of the one it doesn't.
+local function strength(a, b)
+  local out = {}
+  if a.ratio and b.ratio then
+    local x, y = a.ratio, b.ratio
+    while y ~= 0 do x, y = y, x % y end           -- x: greatest common divisor
+    local function count(n, en)
+      if en.family == "Strings" then
+        return ("%d %s section%s"):format(n, short(en), n == 1 and "" or "s")
+      end
+      return ("%d %s%s"):format(n, short(en), n == 1 and "" or "s")
+    end
+    out[1] = { count(math.floor(b.ratio / x), a) .. " = " .. count(math.floor(a.ratio / x), b),
+      ("In forte, worked out from the balance ratio: %s counts %d and %s counts %d.")
+        :format(short(a), a.ratio, short(b), b.ratio), "IDIO Dynamics and Balance" }
+    if (a.family == "Strings") ~= (b.family == "Strings") then
+      out[2] = { "In piano", "One whole string section equals one wind instrument. Both " ..
+        "figures assume a medium-sized body of strings.", "RK p.33" }
+    end
+    return out
+  end
+  local page = BY_ID.balance
+  for _, sec in ipairs(page and page.sec or {}) do
+    for _, it in ipairs(sec[2]) do
+      local f = named_in(it[1] .. " " .. (it[2] or ""))
+      if (not a.ratio and f[a.id]) or (not b.ratio and f[b.id]) then
+        out[#out + 1] = it
+      end
+    end
+  end
+  return out
+end
+
+-- "oboe vs clarinet", "compare oboe and clarinet" -> the two entries, or nil.
+local function parse_comparison(query)
+  local q = " " .. foldw(query) .. " "
+  local x, y = q:match("^(.-) vs (.+)$")
+  if not x then x, y = q:match("^(.-) versus (.+)$") end
+  if not x then
+    local rest = q:match("^ compare (.+)$")
+    if rest then
+      for _, word in ipairs{ " with ", " to ", " and " } do
+        local i, j = rest:find(word, 1, true)
+        if i then x, y = rest:sub(1, i), rest:sub(j); break end
+      end
+    end
+  end
+  if not x then return end
+  local function instrument(s)
+    for _, en in ipairs((search((s:gsub("^ compare ", ""))))) do
+      if en.kind == "instrument" then return en end
+    end
+  end
+  local a, b = instrument(x), instrument(y)
+  if a and b and a ~= b then return a, b end
 end
 
 ------------------------------------------------------------------------------
@@ -323,12 +660,12 @@ end)()
 local KEYNAME = MAC and {
   updown = "↑ ↓", leftright = "← →", enter = "Return", del = "Delete",
   fwddel = "Forward Delete", altleft = "⌥←", ctrlright = "⌘→", ctrlleft = "⌘←",
-  bigger = "⌘=", smaller = "⌘-", actual = "⌘0", backtab = "⇧Tab",
+  bigger = "⌘=", smaller = "⌘-", actual = "⌘0", favourite = "⌘D", backtab = "⇧Tab",
 } or {
   updown = "Up / Down", leftright = "Left / Right", enter = "Enter",
   del = "Backspace", fwddel = "Delete", altleft = "Alt+Left",
   ctrlright = "Ctrl+Right", ctrlleft = "Ctrl+Left",
-  bigger = "Ctrl+=", smaller = "Ctrl+-", actual = "Ctrl+0", backtab = "Shift+Tab",
+  bigger = "Ctrl+=", smaller = "Ctrl+-", actual = "Ctrl+0", favourite = "Ctrl+D", backtab = "Shift+Tab",
 }
 
 local F = { TITLE = 1, HEAD = 2, LABEL = 3, BODY = 4, SMALL = 5, INPUT = 6, SUB = 7 }
@@ -370,7 +707,9 @@ local st = {
   sugg     = {},
   sel      = 1,
   entry    = nil,
-  view     = "index",      -- "index" | "entry" | "help" | "sources"
+  view     = "index",      -- "index" | "entry" | "help" | "sources" |
+                           -- "compare" (entry, other) | "pick" (entry)
+  other    = nil,          -- the second instrument of a comparison
   scroll   = 0,
   maxscroll= 0,
   history  = {},
@@ -404,9 +743,11 @@ end
 
 local function go(view, entry, remember)
   if remember and st.view == "entry" and st.entry then
-    st.history[#st.history + 1] = st.entry.id
-    if #st.history > 60 then table.remove(st.history, 1) end
+    st.history[#st.history + 1] = { st.entry.id }
+  elseif remember and st.view == "compare" then
+    st.history[#st.history + 1] = { st.entry.id, st.other.id }
   end
+  if #st.history > 60 then table.remove(st.history, 1) end
   st.view = view
   st.entry = entry
   st.scroll = 0
@@ -418,10 +759,17 @@ local function openid(id)
   if en then go("entry", en, true) end
 end
 
+local function compare(a, b)
+  go("compare", a, true)
+  st.other = b
+end
+
 local function back()
-  local id = table.remove(st.history)
-  if id and BY_ID[id] then
-    st.view, st.entry, st.scroll, st.dirty = "entry", BY_ID[id], 0, true
+  local was = table.remove(st.history)
+  if was then
+    st.view, st.entry, st.other = was[2] and "compare" or "entry",
+                                  BY_ID[was[1]], BY_ID[was[2]]
+    st.scroll, st.dirty = 0, true
   else
     st.query, st.caret, st.sugg, st.sel = "", 0, {}, 1
     go("index", nil, false)
@@ -464,8 +812,70 @@ local function set_all_families(on)
   save_open()
 end
 
+-- FAVOURITES AND RECENT (ADR 0019). Two saved lists of pages: an entry's id, or
+-- "id/id" for a comparison, whichever way round it was asked for. A saved page
+-- that isn't in the databases today (no composers file, say) stays in the list
+-- and is only not shown.
+local RECENT_MAX, RECENT_AFTER = 8, 2      -- pages kept; seconds before one counts
+local saved = { favourites = {}, recent = {} }
+
+local function load_saved()
+  for name in pairs(saved) do
+    saved[name] = {}
+    for key in (reaper.GetExtState(EXT, name) or ""):gmatch("[^\t]+") do
+      table.insert(saved[name], key)
+    end
+  end
+end
+local function store(name)
+  reaper.SetExtState(EXT, name, table.concat(saved[name], "\t"), true)
+end
+local function find_saved(name, key)
+  for i, k in ipairs(saved[name]) do if k == key then return i end end
+end
+
+-- The page being shown, as a saved list writes it; nil if it isn't one to keep.
+local function page_key()
+  if st.view == "entry" and st.entry then return st.entry.id end
+  if st.view == "compare" then
+    local a, b = st.entry.id, st.other.id
+    return a < b and a .. "/" .. b or b .. "/" .. a
+  end
+end
+
+local function toggle_favourite()
+  local key = page_key()
+  if not key then return end
+  local i = find_saved("favourites", key)
+  if i then table.remove(saved.favourites, i)
+  else table.insert(saved.favourites, key) end
+  store("favourites")
+  st.dirty = true
+end
+
+-- A page counts as visited once it has been open a moment: searching shows a
+-- page for every letter typed, and those aren't places anyone went.
+local watched, since
+local function note_recent()
+  local key, now = page_key(), reaper.time_precise()
+  if key ~= watched then watched, since = key, now end
+  if not key or now - since < RECENT_AFTER or saved.recent[1] == key then return end
+  local i = find_saved("recent", key)
+  if i then table.remove(saved.recent, i) end
+  table.insert(saved.recent, 1, key)
+  while #saved.recent > RECENT_MAX do table.remove(saved.recent) end
+  store("recent")
+end
+
 local function requery()
-  st.sugg = search(st.query)
+  local a, b = parse_comparison(st.query)
+  if a then
+    st.sugg, st.why, st.sel = {}, {}, 1
+    st.view, st.entry, st.other = "compare", a, b
+    st.scroll, st.dirty = 0, true
+    return
+  end
+  st.sugg, st.why = search(st.query)
   st.sel = 1
   if #st.sugg > 0 then
     st.view, st.entry = "entry", st.sugg[1]
@@ -550,7 +960,8 @@ local function chips(list, x, maxw, label)
   for _, c in ipairs(list) do
     local w = textw(c.label) + padx * 2
     if cx + w > x + maxw and #line > 0 then flush() end
-    line[#line + 1] = { label = c.label, id = c.id, x = cx, w = w, h = ch,
+    line[#line + 1] = { label = c.label, x = cx, w = w, h = ch,
+                        action = c.action or function() openid(c.id) end,
                         key = "c:" .. (#rows + 1) .. ":" .. c.id }
     cx = cx + w + gapx
   end
@@ -580,6 +991,161 @@ local function fold(name, n, on, maxw, x)
 end
 
 -- Build the row list for whatever the current view is.
+-- True when every source an item cites is one that hasn't been read in full.
+local function pending(cite)
+  local found = false
+  for word in (cite or ""):gmatch("%w+") do
+    local s = SOURCES[word]
+    if s and not s.pending then return false end
+    found = found or s ~= nil
+  end
+  return found
+end
+
+-- An item list: label with its citation, the detail indented under it.
+local function items(list, x, maxw)
+  for _, it in ipairs(list) do
+    local label, detail, cite = it[1], it[2], it[3]
+    if pending(cite) then cite = cite .. " · Pending" end
+    local citew = 0
+    if cite and cite ~= "" then
+      gfx.setfont(F.SMALL)
+      citew = textw(cite) + S(14)
+    end
+    para(label, F.LABEL, C.title, x, maxw - citew, cite)  -- bold; detail below is lighter weight and indented
+    if detail and detail ~= "" then
+      para(detail, F.BODY, C.text, x + S(14), maxw - S(14))
+    end
+    gap(9)
+  end
+end
+
+-- Two texts beside each other under one small heading; one above the other when
+-- the window is too narrow (or its text too large) for two columns.
+local function beside(key, sa, sb, a, b, x, maxw)
+  if key then para(key:upper(), F.SMALL, C.faint, x, maxw) end
+  local colw = math.floor((maxw - S(24)) / 2)
+  if colw < S(220) then
+    for _, one in ipairs{ { a, sa }, { b, sb } } do
+      para(short(one[1]), F.LABEL, C.title, x, maxw)
+      para(one[2] or "Not given.", F.SUB, one[2] and C.text or C.faint,
+           x + S(14), maxw - S(14))
+    end
+  else
+    gfx.setfont(F.SUB)
+    local la, lb = wrap(sa or "Not given.", colw), wrap(sb or "Not given.", colw)
+    for i = 1, math.max(#la, #lb) do
+      row{ t = "pair", h = gfx.texth + S(3), f = F.SUB,
+           a = la[i], ax = x, ac = sa and C.text or C.faint,
+           b = lb[i], bx = x + colw + S(24), bc = sb and C.text or C.faint }
+    end
+  end
+  gap(9)
+end
+
+local function favourite_chip()
+  return { label = find_saved("favourites", page_key()) and "Remove from Favourites"
+                   or "Add to Favourites",
+           id = "favourite", action = toggle_favourite }
+end
+
+-- A saved list as chips on the index; nothing at all while it is empty.
+local function layout_saved(title, name, x, maxw)
+  local list = {}
+  for _, key in ipairs(saved[name]) do
+    local ia, ib = key:match("^(.-)/(.+)$")
+    local a, b = BY_ID[ia or key], ib and BY_ID[ib]
+    if name == "recent" and find_saved("favourites", key) then a = nil end
+    if a and b then
+      list[#list + 1] = { label = short(a) .. " and " .. short(b), id = key,
+                          action = function() compare(a, b) end }
+    elseif a and not ib then
+      list[#list + 1] = { label = a.name, id = key }
+      list[#list].action = function() openid(key) end
+    end
+  end
+  if #list == 0 then return end
+  if name == "recent" then
+    list[#list + 1] = { label = "Clear Recent", id = "clear", action = function()
+      saved.recent = {}
+      store("recent")
+      st.dirty = true
+    end }
+  end
+  header(title, maxw, x)
+  chips(list, x, maxw)
+end
+
+local function layout_compare(a, b, x, maxw)
+  para(short(a) .. " and " .. short(b), F.TITLE, C.title, x, maxw)
+  gap(6)
+  chips({ { label = short(a), id = a.id }, { label = short(b), id = b.id },
+          { label = "Compare Another…", id = "pick",
+            action = function() go("pick", a, true) end },
+          favourite_chip() }, x, maxw)
+
+  local list = together(a, b)
+  if #list == 0 then
+    header("Together", maxw, x)
+    para("The sources here don’t name these two together. That isn’t advice " ..
+         "against it: check their registers and strength below.",
+         F.BODY, C.text, x, maxw)
+  end
+  for _, g in ipairs(list) do
+    header(g.title, maxw, x)
+    items(g.items, x, maxw)
+  end
+
+  header("Relative strength", maxw, x)
+  local power = strength(a, b)
+  if #power == 0 then
+    para("The sources here give no figure for this pair.", F.BODY, C.text, x, maxw)
+  end
+  items(power, x, maxw)
+
+  header("Side by side", maxw, x)
+  gfx.setfont(F.LABEL)
+  local colw = math.floor((maxw - S(24)) / 2)
+  if colw >= S(220) then
+    row{ t = "pair", h = gfx.texth + S(8), f = F.LABEL, a = short(a), ax = x,
+         ac = C.title, b = short(b), bx = x + colw + S(24), bc = C.title }
+  end
+  beside("In brief", a.summary, b.summary, a, b, x, maxw)
+  local keys, fa, fb = {}, {}, {}
+  for _, one in ipairs{ { a, fa }, { b, fb } } do
+    for _, f in ipairs(one[1].facts or {}) do
+      if not fa[f[1]] and not fb[f[1]] then keys[#keys + 1] = f[1] end
+      one[2][f[1]] = f[2]
+    end
+  end
+  for _, k in ipairs(keys) do beside(k, fa[k], fb[k], a, b, x, maxw) end
+  para("Only what the sources state is shown. Most instruments’ full ranges aren’t " ..
+       "in this encyclopaedia.", F.SMALL, C.faint, x, maxw)
+  gap(20)
+end
+
+-- Every other instrument, by family, to put beside `en`.
+local function layout_pick(en, x, maxw)
+  para("Compare " .. short(en) .. " With", F.TITLE, C.title, x, maxw)
+  gap(4)
+  para("Pick an instrument, or type both in the box: “oboe vs clarinet”.",
+       F.BODY, C.dim, x, maxw)
+  for _, fam in ipairs{ "Strings", "Woodwind", "Brass", "Percussion", "Plucked" } do
+    local list = {}
+    for _, other in ipairs(ENTRIES) do
+      if other.kind == "instrument" and other.family == fam and other ~= en then
+        list[#list + 1] = { label = short(other), id = other.id,
+                            action = function() compare(en, other) end }
+      end
+    end
+    if #list > 0 then
+      header(fam, maxw, x)
+      chips(list, x, maxw)
+    end
+  end
+  gap(16)
+end
+
 local function layout(w)
   rows = {}
   local PAD = S(20)
@@ -608,6 +1174,10 @@ local function layout(w)
     gap(6)
     para("Or click a family below to open it. Press F1 to see the keyboard shortcuts.",
          F.SMALL, C.faint, x, maxw)
+
+    layout_saved("Favourites", "favourites", x, maxw)
+    layout_saved("Recent", "recent", x, maxw)
+    if rows[#rows].t == "chips" then gap(10) end
 
     local fams, order = {}, {}
     for _, en in ipairs(ENTRIES) do
@@ -663,11 +1233,16 @@ local function layout(w)
     gap(6)
     local keys = {
       { "Type", "Search as you type; the best match is shown straight away." },
+      { "oboe vs clarinet", "Compare two instruments: how they combine, which is " ..
+        "stronger, and their registers. Compare With… on an instrument’s page " ..
+        "does the same." },
       { KEYNAME.updown, "Move through the other matches." },
       { KEYNAME.enter, "Keep the highlighted match and close the list of matches." },
       { "Esc", "Clear the box; press it again to go to the index." },
       { KEYNAME.leftright, "Move the cursor; " .. KEYNAME.del .. " and " ..
         KEYNAME.fwddel .. " edit." },
+      { KEYNAME.favourite, "Add the page to Favourites, or remove it. Favourites, " ..
+        "and the last few pages you stopped at, are listed on the index." },
       { KEYNAME.altleft, "Go back to the previous entry." },
       { "Scroll wheel, Page Up, Page Down", "Scroll." },
       { "F1", "Show this page." },
@@ -712,15 +1287,18 @@ local function layout(w)
          "appears under “Use sparingly” instead — so the advice stays honest " ..
          "without recommending what nobody writes.", F.BODY, C.text, x, maxw)
     header("Citations", maxw, x)
-    para("Every item is tagged with the work and page it comes from. The tags are " ..
-         "spelled out on the Sources page.", F.BODY, C.text, x, maxw)
+    para("Every item is tagged with the work it comes from, and with the page or " ..
+         "chapter where that work was read in full. “Pending” after a tag means the " ..
+         "claim came from a summary of the source and hasn’t been checked against " ..
+         "the full text. The tags are spelled out on the Sources page.", F.BODY, C.text, x, maxw)
     gap(16)
 
   elseif st.view == "sources" then
     para("Sources", F.TITLE, C.title, x, maxw)
     gap(4)
-    para("Every statement in this encyclopaedia is drawn from the works below and " ..
-         "tagged with the page it came from.", F.BODY, C.dim, x, maxw)
+    para("Every item in this encyclopaedia is tagged with one or more of the works " ..
+         "below. Works read in full are cited by page, chapter or title where they " ..
+         "have one; those marked Pending haven’t been read in full yet.", F.BODY, C.dim, x, maxw)
     local order = { "RK", "BERL", "SIN", "WP", "BEL", "HUG", "IDIO", "ACTOR",
                     "OMT", "MOD", "FILM" }
     for _, tag in ipairs(order) do
@@ -728,6 +1306,11 @@ local function layout(w)
       if s then
         header(s.tag .. " — " .. s.short, maxw, x)
         para(s.full, F.BODY, C.text, x, maxw)
+        if s.pending then
+          gap(4)
+          para("Pending: gathered from summaries, not yet checked against the full text.",
+               F.LABEL, C.title, x, maxw)
+        end
       end
     end
     header("A Note on the Reading", maxw, x)
@@ -735,9 +1318,16 @@ local function layout(w)
          "Berlioz, Lavignac, Gevaert, Stone and Forsyth appear as Singleton quotes " ..
          "them, and are named in the text where that is the case. The present-day " ..
          "references were consulted to check that the historical advice still holds " ..
-         "and to supply modern section sizes; they are cited by tag rather than page.",
+         "and to supply modern section sizes. Those marked Pending are cited by tag " ..
+         "alone, because only summaries of them were read.",
          F.BODY, C.text, x, maxw)
     gap(16)
+
+  elseif st.view == "compare" then
+    layout_compare(st.entry, st.other, x, maxw)
+
+  elseif st.view == "pick" then
+    layout_pick(st.entry, x, maxw)
 
   elseif st.view == "entry" and st.entry then
     local en = st.entry
@@ -745,6 +1335,24 @@ local function layout(w)
     gfx.setfont(F.SMALL)
     row{ t = "text", s = ((en.family or "") .. "  ·  " .. (en.kind or "")):upper(),
          f = F.SMALL, c = C.faint, x = x, h = gfx.texth + S(8) }
+    local actions = { favourite_chip() }
+    if en.kind == "instrument" then
+      table.insert(actions, 1, { label = "Compare With…", id = "compare",
+                                 action = function() go("pick", en, true) end })
+    end
+    chips(actions, x, maxw)
+    -- found by its text, not its name: say where, or the match looks arbitrary
+    local hit = st.query ~= "" and st.why and st.why[en.id]
+    if hit then
+      local s = "Found in the introduction below."
+      if hit.item then
+        s = "Found under “" .. hit.where .. "”: " .. hit.item
+      elseif hit.where then
+        s = "Found under “" .. hit.where .. "”."
+      end
+      para(s, F.SMALL, C.dim, x, maxw)
+      gap(6)
+    end
     if en.summary then
       para(en.summary, F.BODY, C.text, x, maxw)
     end
@@ -767,19 +1375,7 @@ local function layout(w)
 
     for _, sec in ipairs(en.sec or {}) do
       header(sec[1], maxw, x)
-      for _, it in ipairs(sec[2]) do
-        local label, detail, cite = it[1], it[2], it[3]
-        local citew = 0
-        if cite and cite ~= "" then
-          gfx.setfont(F.SMALL)
-          citew = textw(cite) + S(14)
-        end
-        para(label, F.LABEL, C.title, x, maxw - citew, cite)  -- bold; detail below is lighter weight and indented
-        if detail and detail ~= "" then
-          para(detail, F.BODY, C.text, x + S(14), maxw - S(14))
-        end
-        gap(9)
-      end
+      items(sec[2], x, maxw)
     end
 
     if en.composers and #en.composers > 0 then
@@ -1156,6 +1752,15 @@ local function draw_body(top, bottom)
           gfx.x, gfx.y = r.valx, y
           gfx.drawstr(r.val, 256)
         end
+      elseif r.t == "pair" then
+        gfx.setfont(r.f)
+        for _, one in ipairs{ { r.a, r.ax, r.ac }, { r.b, r.bx, r.bc } } do
+          if one[1] then
+            setcol(one[3])
+            gfx.x, gfx.y = one[2], y
+            gfx.drawstr(one[1], 256)
+          end
+        end
       elseif r.t == "hrule" then
         setcol(r.c, r.a or 1)
         gfx.rect(r.x, y + S(2), r.w, 1, 1)
@@ -1201,7 +1806,7 @@ local function draw_body(top, bottom)
           gfx.drawstr(c.label, 1, c.x + c.w, y + c.h)
           ring(c.key, c.x, y, c.w, c.h)
           if visible then
-            hot(c.x, y, c.w, c.h, function() openid(c.id) end)
+            hot(c.x, y, c.w, c.h, c.action)
           end
         end
       end
@@ -1238,9 +1843,7 @@ local function build_focus(g)
                           action = function() toggle_family(name) end }
     elseif r.t == "chips" then
       for _, c in ipairs(r.items) do
-        local id = c.id
-        list[#list + 1] = { key = c.key, y = r.y, h = c.h,
-                            action = function() openid(id) end }
+        list[#list + 1] = { key = c.key, y = r.y, h = c.h, action = c.action }
       end
     end
   end
@@ -1307,6 +1910,9 @@ local KEY = {
   del = K("del"), f1 = K("f1"),
 }
 
+-- A character past ASCII arrives as 'u' in the top byte over its code point.
+local UNICODE = 0x75000000
+
 local mouse_was_down = false
 
 local function handle_mouse()
@@ -1335,6 +1941,16 @@ local function clear_query()
   st.query, st.caret, st.sugg, st.sel = "", 0, {}, 1
 end
 
+-- The caret counts bytes; these step it over a whole character.
+local function char_before(i)
+  repeat i = i - 1 until i <= 0 or not st.query:find("^[\x80-\xBF]", i + 1)
+  return math.max(0, i)
+end
+local function char_after(i)
+  repeat i = i + 1 until i >= #st.query or not st.query:find("^[\x80-\xBF]", i + 1)
+  return math.min(#st.query, i)
+end
+
 local function insert(s)
   st.query = st.query:sub(1, st.caret) .. s .. st.query:sub(st.caret + 1)
   st.caret = st.caret + #s
@@ -1358,6 +1974,8 @@ local function handle_keys()
       set_text_size(TEXTSIZE - 1)
     elseif ctrl and c == 48 then                       -- Ctrl/Cmd + 0
       set_text_size(1)
+    elseif ctrl and c == 4 then                        -- Ctrl/Cmd + D
+      toggle_favourite()
     elseif c == 9 then                                 -- Tab, Shift+Tab
       move_focus(cap(8))
     elseif f and (c == 13 or c == 32) then             -- press the ringed one
@@ -1380,22 +1998,23 @@ local function handle_keys()
       end
     elseif c == 8 then                                 -- Backspace
       if st.caret > 0 then
-        st.query = st.query:sub(1, st.caret - 1) .. st.query:sub(st.caret + 1)
-        st.caret = st.caret - 1
+        local from = char_before(st.caret)
+        st.query = st.query:sub(1, from) .. st.query:sub(st.caret + 1)
+        st.caret = from
         requery()
       end
     elseif c == KEY.del then
       if st.caret < #st.query then
-        st.query = st.query:sub(1, st.caret) .. st.query:sub(st.caret + 2)
+        st.query = st.query:sub(1, st.caret) .. st.query:sub(char_after(st.caret) + 1)
         requery()
       end
     elseif c == KEY.left then
       if alt then back()
       elseif ctrl and st.view == "index" then set_all_families(false)
-      elseif st.caret > 0 then st.caret = st.caret - 1 end
+      elseif st.caret > 0 then st.caret = char_before(st.caret) end
     elseif c == KEY.right then
       if ctrl and st.view == "index" then set_all_families(true)
-      elseif st.caret < #st.query then st.caret = st.caret + 1 end
+      elseif st.caret < #st.query then st.caret = char_after(st.caret) end
     elseif c == KEY.home then
       if ctrl then st.scroll = 0 else st.caret = 0 end
     elseif c == KEY.fin then
@@ -1423,6 +2042,9 @@ local function handle_keys()
     elseif c >= 32 and c <= 126 then
       st.focus = nil                                   -- typing goes to the box
       insert(string.char(c))
+    elseif (c >= 160 and c <= 255) or (c >= UNICODE + 160 and c <= UNICODE + 0x10FFFF) then
+      st.focus = nil
+      insert(utf8.char(c >= UNICODE and c - UNICODE or c))
     end
   end
 end
@@ -1447,6 +2069,7 @@ local win_y = num(reaper.GetExtState(EXT, "y"), 110)
 local win_d = num(reaper.GetExtState(EXT, "dock"), 0)
 
 load_open()
+load_saved()
 
 gfx.ext_retina = 1
 gfx.init("Orchestration Helper", win_w, win_h, win_d, win_x, win_y)
@@ -1475,6 +2098,9 @@ local shown_title = "Orchestration Helper"
 local function retitle()
   local t = "Orchestration Helper"
   if st.view == "entry" and st.entry then t = t .. " — " .. st.entry.name
+  elseif st.view == "compare" then
+    t = t .. " — " .. short(st.entry) .. " and " .. short(st.other)
+  elseif st.view == "pick" then t = t .. " — Compare " .. short(st.entry)
   elseif st.view == "help" then t = t .. " — Help"
   elseif st.view == "sources" then t = t .. " — Sources" end
   if t ~= shown_title then
@@ -1508,6 +2134,7 @@ local function loop()
   draw_footer(g)
   build_focus(g)
   retitle()
+  note_recent()
   if Look then Look.gfxEnd() end
 
   handle_mouse()

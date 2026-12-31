@@ -55,6 +55,24 @@ static int mods_of(NSEventModifierFlags f)
 @interface OHView : NSView
 @end
 
+/* Typed or pasted text, a character at a time: ASCII as itself, the rest as
+   REAPER gives it, 'u' in the top byte over the code point. An accent that
+   comes as a separate mark is joined to its letter first. */
+static void type_text(NSString *text, int mods)
+{
+  NSString *t = text.precomposedStringWithCanonicalMapping;
+  NSUInteger i = 0;
+  while (i < t.length) {
+    NSRange r = [t rangeOfComposedCharacterSequenceAtIndex:i];
+    UTF32Char cp = 0;
+    [t getBytes:&cp maxLength:4 usedLength:NULL encoding:NSUTF32LittleEndianStringEncoding
+        options:0 range:r remainingRange:NULL];
+    if (cp >= 32 && cp < 127) host_key((int)cp, mods);
+    else if (cp >= 160) host_key(0x75000000 + (int)cp, mods);
+    i = NSMaxRange(r);
+  }
+}
+
 @implementation OHView
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -178,17 +196,7 @@ static int mods_of(NSEventModifierFlags f)
     return;
   }
 
-  NSString *typed = e.characters;
-  NSUInteger i = 0;
-  while (i < typed.length) {
-    NSRange r = [typed rangeOfComposedCharacterSequenceAtIndex:i];
-    UTF32Char cp = 0;
-    [typed getBytes:&cp maxLength:4 usedLength:NULL encoding:NSUTF32LittleEndianStringEncoding
-            options:0 range:r remainingRange:NULL];
-    if (cp >= 32 && cp < 127) host_key((int)cp, mods);
-    else if (cp >= 160) host_key(0x75000000 + (int)cp, mods);   /* 'u' + code point */
-    i = NSMaxRange(r);
-  }
+  type_text(e.characters, mods);
 }
 @end
 
@@ -631,10 +639,8 @@ const char *be_resource_path(void)
 {
   (void)s;
   NSString *t = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString];
-  for (NSUInteger i = 0; i < t.length && i < 200; i++) {
-    unichar c = [t characterAtIndex:i];
-    if (c >= 32 && c < 127) host_key(c, 0);
-  }
+  type_text(t.length > 200 ? [t substringToIndex:
+      [t rangeOfComposedCharacterSequenceAtIndex:200].location] : t, 0);
 }
 @end
 
