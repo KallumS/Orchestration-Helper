@@ -39,3 +39,8 @@ Each record is `NNNN-short-title.md` and carries:
 | [0013](0013-window-text-follows-apples-writing-guidelines.md) | The window's text follows Apple's writing guidelines | Accepted |
 | [0014](0014-apples-hig-foundations.md) | Apple's HIG Foundations are the standard for the window | Accepted |
 | [0015](0015-mac-app-around-the-unchanged-script.md) | The Mac app runs the unchanged script | Accepted |
+| [0016](0016-the-window-in-eleven-themes.md) | The window in eleven themes, what changes fades, and no bar under a chosen button | Accepted |
+| [0017](0017-text-before-typos.md) | Search reads the text before it guesses at a typo | Accepted |
+| [0018](0018-comparing-from-the-cited-items.md) | A comparison is assembled from cited items, not written | Accepted |
+| [0019](0019-favourites-and-recent.md) | Favourites are chosen, recent pages are the ones stopped at | Accepted |
+| [0020](0020-an-ableton-device-that-runs-the-script-on-middaw-s-lua.md) | An Ableton device that runs the script on Middaw's Lua | Accepted |

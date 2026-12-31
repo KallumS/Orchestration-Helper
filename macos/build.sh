@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 
 LUA_TAG=v5.4.7
 VERSION="${VERSION:-1.0}"
+# CI passes the ref's name, which on a branch or a pull request is no version
+# ("claude/x", "9/merge") and whose slash would end the sed command below.
+[[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || VERSION=1.0
 APP="build/Orchestration Helper.app"
 
 mkdir -p build
@@ -28,7 +31,7 @@ clang "${FLAGS[@]}" build/mac.o build/host.o build/lua.o \
   -o "$APP/Contents/MacOS/Orchestration Helper"
 
 sed "s/VERSION/$VERSION/g" macos/Info.plist > "$APP/Contents/Info.plist"
-cp "Orchestration Helper.lua" orchestration_data.lua orchestration_composers.lua \
+cp "Orchestration Helper.lua" orchestration_data.lua orchestration_composers.lua orchestration_look.lua \
    "$APP/Contents/Resources/"
 cp macos/AppIcon.icns "$APP/Contents/Resources/" 2>/dev/null || true
 

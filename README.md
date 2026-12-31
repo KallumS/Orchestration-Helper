@@ -54,6 +54,7 @@ once this has been merged into the main branch.
        Orchestration Helper.lua
        orchestration_data.lua
        orchestration_composers.lua
+       orchestration_look.lua
    ```
 
    Find the resource path via **Options → Show REAPER resource path in explorer/finder**.
@@ -66,7 +67,8 @@ once this has been merged into the main branch.
 The files must stay in the same folder — the script loads its databases from
 alongside itself. If you move only the script, it will tell you so rather than
 failing silently. `orchestration_composers.lua` is optional: without it the
-script still runs, and composers are simply absent.
+script still runs, and composers are simply absent. So is
+`orchestration_look.lua`: without it there are no themes or fades.
 
 ---
 
@@ -82,6 +84,8 @@ script still runs, and composers are simply absent.
 | `⌥←` (Windows: `Alt+Left`) | Go back to the previous entry. |
 | Scroll wheel, `Page Up` / `Page Down`, `⌘Home` / `⌘End` (Windows: `Ctrl+Home` / `Ctrl+End`) | Scroll. |
 | `F1` | Show the help page. |
+| *oboe vs clarinet* | Compare two instruments. **Compare With…** on an instrument’s page does the same. |
+| `⌘D` (Windows: `Ctrl+D`) | Add the page to Favourites, or remove it. The button on the page does the same. |
 | Click a name | Open that entry — any name, chip or *See also* link. |
 | Click a family | On the index, open or close it. |
 | `⌘→` / `⌘←` (Windows: `Ctrl+Right` / `Ctrl+Left`) | On the index, open or close every family. |
@@ -90,22 +94,38 @@ script still runs, and composers are simply absent.
 
 The window names the keys the way your computer does: with the Mac's symbols
 on a Mac, in words elsewhere. The buttons along the top are **Back**,
-**Text Size**, **Help**, **Index** and **Sources**.
+**Options** (Text Size, Theme, Fades), **Help**, **Index** and **Sources**.
 
 The window follows Apple's design guidelines for Mac apps
 ([what that covers](docs/apple-hig-review.md)): every line of text is easy to
 read against the dark ground, **Text Size** makes everything up to twice the
 size, the buttons are full-size, the keyboard alone reaches everything, and the
-page you are on is marked by a dark bar under its button as well as by yellow.
+page you are on is marked by its yellow button.
 It uses the Mac's own font (Segoe UI on Windows), every name and the search box
 has an outline you can see, the window's title says which page is open, and in a
 very wide window the page stays a readable column in the middle.
 
+- **Options → Theme**: the window in any of Kalibre's twenty colour themes:
+  Midnight Yellow (as it always was), Violet Lime, Crimson Night, Obsidian,
+  Silver Lagoon, Cobalt Flare, Emerald Glow, Ember Gold, Frostbite, Copper
+  Tide, Plum Gold, Pebble Lemon, Graphite Tangerine, Gunmetal Blue, Slate
+  Mint, Ink Azure, Chalk Apricot, Concrete Green, Steel Turquoise and Linen
+  Meadow. Silver Lagoon, Pebble Lemon, Chalk Apricot, Concrete Green and Linen
+  Meadow are the light ones.
+- What a click changes in the window passes from how it was to how it is,
+  instead of jumping. **Fades** in the same menu turns them off.
+
+**Comparing two instruments** puts on one page every cited item that names both
+(unisons, octaves, chords, and what to use sparingly), how their strengths balance,
+and their registers and facts side by side. Nothing is written for the pair: where
+no source names the two together, it says so. Most instruments' full ranges are not
+in the sources read, so it does not compare ranges.
+
 Searching is forgiving. Aliases are indexed (`tbn`, `cor anglais`, `kettledrums`,
 `contrabass`, `french horn`, `tschaikowsky`), spelling is tolerated within two
-characters (`tromobne` → Trombone, `Bernard Hermann` → Bernard Herrmann), and if
-nothing matches by name the prose is searched, so `glissando` or `stopped horns`
-still lands somewhere useful. Typing a family name — `brass`, `woodwind`,
+characters (`tromobne` → Trombone, `Bernard Hermann` → Bernard Herrmann), accents
+are optional (`Dvořák`, `dvorak`), and techniques and descriptions (`mute`, `trill`,
+`stopped horns`) are looked up in the text, with a line saying where they were found. Typing a family name — `brass`, `woodwind`,
 `film composers` — lands on that section and lists every member as a further
 match.
 
@@ -115,7 +135,11 @@ Reference, Composers, Film Composers — each showing how many entries it holds.
 Click one to open it: Strings gives Double Bass, Pizzicato, String Section,
 Viola, Violin and Violoncello. Whatever you leave open is still open next time.
 
-Window size, position, dock state, the open families and the text size are
+**Favourites**, and under **Recent** the last eight pages you stopped at for a couple
+of seconds, are listed on the index above the families, comparisons included. **Clear
+Recent** empties the second list and leaves the first.
+
+Window size, position, dock state, favourites, recent pages, the open families and the text size are
 remembered between runs.
 
 ---
@@ -366,8 +390,8 @@ handling to be exercised without launching REAPER. The checks covered:
 - data integrity — 1,520 items all cited, every citation naming a declared
   source, every `BEL` citation carrying a page, every `related` and `instruments`
   id resolving across both files, no duplicate entry ids;
-- search ranking against 102 query/expected-result pairs, including aliases,
-  prefixes, punctuation and typos (`Bernard Hermann`, `tromobne`, `bassson`);
+- search ranking against 116 query/expected-result pairs, including techniques,
+  accents, aliases, prefixes, punctuation and typos (`Bernard Hermann`, `tromobne`, `bassson`);
 - every one of the 123 entries rendered at three window sizes;
 - interaction — arrow navigation, Enter, Esc, back, F1, header buttons, chip
   clicks, wheel and page scrolling, and the reverse links from an instrument to
@@ -391,7 +415,8 @@ handling to be exercised without launching REAPER. The checks covered:
   declared source actually cited, no source missing from the Sources page, and no
   `BERL`-only item quoting the copyrighted translation at length.
 
-207 checks; run them with `lua5.4 tests/run.lua`.
+281 checks in `lua5.4 tests/run.lua`; `tests/all.sh` runs them and the themes' own
+299 side by side, as CI does.
 
 Caveat worth stating plainly: the stand-in approximates font metrics, so it
 verifies structure and behaviour, not pixel-accurate appearance. The layout has

@@ -124,7 +124,16 @@ static int packed(const char *s)
 
 static void step(const char *s)
 {
-  if (s[0] != '@') { for (; *s; s++) host_key((unsigned char)*s, 0); return; }
+  if (s[0] != '@') {
+    /* UTF-8 in; past ASCII, 'u' over the code point, as mac.m sends it */
+    while (*s) {
+      int c = (unsigned char)*s++, more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+      if (more) c &= 0x3F >> more;
+      while (more-- > 0 && *s) c = c * 64 + ((unsigned char)*s++ & 0x3F);
+      host_key(c < 128 ? c : 0x75000000 + c, 0);
+    }
+    return;
+  }
   s++;
   if (!strncmp(s, "click:", 6)) {
     double x, y;

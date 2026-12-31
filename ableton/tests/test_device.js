@@ -22,6 +22,13 @@ function device(opts) {
   return d;
 }
 
+// What the script remembers, as it is saved with the Live set.
+function kept(d) {
+  d.ctx.save();
+  const ext = JSON.parse(d.out.filter((a) => a[0] === 1 && a[1] === 'set').pop()[2]).ext;
+  return Object.fromEntries(Object.entries(ext).map(([k, v]) => [k.split('\u0000')[1], v]));
+}
+
 test('the guide opens, unchanged, with its data', () => {
   const d = device();
   const t = d.show();
@@ -47,15 +54,38 @@ test('a composer and a mood are found too', () => {
   }
 });
 
-test('the Text Size menu opens and its choice is kept with the set', () => {
+test('Text Size, in the Options menu, is kept with the set; there are no themes of its own in Live', () => {
   const d = device();
-  d.clickOn('Text Size');
+  d.clickOn('Options');
   assert.ok(d.ctx.R.menu, 'the menu is open');
-  const i = d.ctx.R.menu.items.findIndex((it) => it.label === '150%');
-  d.ctx.chooseMenu(i);
+  const items = Array.from(d.ctx.R.menu.items, (it) => it.label);
+  assert.deepStrictEqual(items, ['Text Size', '100%', '125%', '150%', '200%']);
+  d.ctx.chooseMenu(items.indexOf('150%'));
   d.show();
   assert.strictEqual(d.ctx.R.menu, null);
-  d.ctx.save();
-  const saved = JSON.parse(d.out.filter((a) => a[0] === 1 && a[1] === 'set').pop()[2]);
-  assert.ok(Object.values(saved.ext).includes('3') || Object.values(saved.ext).some((v) => /150|1\.5|3/.test(v)), JSON.stringify(saved.ext));
+  assert.strictEqual(kept(d).textsize, '150');
+});
+
+test('two instruments are compared', () => {
+  const d = device();
+  d.type('oboe vs clarinet');
+  const t = d.show();
+  assert.ok(t.includes('Oboe and Clarinet'), t.slice(0, 12).join(' | '));
+  assert.ok(t.includes('Oboe + Clarinet'), 'what they do together');
+  assert.strictEqual(d.ctx.R.error, null);
+});
+
+test('a favourite is kept with the set, and is there when the set is opened again', () => {
+  const d = device();
+  d.type('horn');
+  d.send('key', 13);
+  d.clickOn('Add to Favourites');
+  assert.ok(d.show().includes('Remove from Favourites'));
+  assert.strictEqual(kept(d).favourites, 'horn');
+  const e = load(BUNDLE, { width: 760, height: 680 });
+  e.send('restore', d.out.filter((a) => a[0] === 1 && a[1] === 'set').pop()[2]);
+  e.send('bang');
+  e.run(100);
+  e.paint(); e.paint();
+  assert.ok(e.texts().includes('FAVOURITES'), e.texts().slice(0, 14).join(' | '));
 });

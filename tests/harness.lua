@@ -134,7 +134,10 @@ function _H.keys(list) for _,k in ipairs(list) do keyqueue[#keyqueue+1]=k end en
 function _H.raw(list) for _,k in ipairs(list) do keyqueue[#keyqueue+1]=k end end
 function _H.frame() keyqueue[#keyqueue+1] = false end
 function _H.type(s)
-  for i=1,#s do keyqueue[#keyqueue+1]=s:byte(i) end
+  -- past ASCII, as REAPER gives it: 'u' in the top byte over the code point
+  for _, c in utf8.codes(s) do
+    keyqueue[#keyqueue+1] = c < 128 and c or 0x75000000 + c
+  end
   keyqueue[#keyqueue+1] = false
 end
 function _H.press(k, n)

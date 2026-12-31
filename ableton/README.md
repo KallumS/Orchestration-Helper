@@ -25,7 +25,7 @@ the add-on): the device runs on Max 9's JavaScript engine (`[v8ui]`).
 | **Show Window** | Opens the guide. Type an instrument, a section, a composer or a mood; the arrows, Return, Escape and the rest work as in REAPER while the window has focus. |
 | The device | It sits on any MIDI track and passes MIDI straight through; it is there to be opened. |
 
-Text Size and the rest of what the script remembers (its ExtState) are kept with the Live set.
+Text Size (under **Options**), your favourites, recent pages and the rest of what the script remembers are kept with the Live set. The REAPER version's themes and fades aren't here: the device keeps Live's colours.
 
 ## How it is built
 
@@ -33,10 +33,10 @@ Text Size and the rest of what the script remembers (its ExtState) are kept with
 ableton/device.json` writes the `.amxd`, the `.maxpat` and the script bundle
 `OrchestrationHelper.js`. The bundle is Middaw's Lua 5.4 runtime, the script and `orchestration_data.lua` and `orchestration_composers.lua` (read with dofile, as in REAPER), and the shared host (`ableton/kit/lua_device.js`, `gfx.js`). See `ableton/kit/VENDORED.md`.
 
-`node --test ableton/tests/test_device.js` runs the device on a pretend Max and Live: the guide opens with its data, typing finds instruments and Return opens one, a composer and a mood are found, and the Text Size menu works and is kept with the set. `node ableton/window.js` redraws the picture above from the device's own drawing code (it needs Playwright's Chromium).
+`node --test ableton/tests/test_device.js` runs the device on a pretend Max and Live: the guide opens with its data, typing finds instruments and Return opens one, a composer and a mood are found, two instruments are compared, and Text Size and a favourite are kept with the set. `node ableton/window.js` redraws the picture above from the device's own drawing code (it needs Playwright's Chromium).
 
 ## Limits
 
 - **It has not been opened in Live yet.** It is tested in Node against a stand-in for Max and the Live Object Model; nothing has run in Max. If the `.amxd` will not open, open `OrchestrationHelper.maxpat` in Max and save it as a device.
-- Keys reach the script only while its window has focus, through Max's `[key]`.
+- Keys reach the script only while its window has focus, through Max's `[key]`. Shortcuts that use Command or Ctrl don't reach it: use the buttons instead.
 - The Mac app on the `mac-app` branch is the same guide outside any DAW.
