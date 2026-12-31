@@ -21,6 +21,7 @@ local function e(t) D.ENTRIES[#D.ENTRIES + 1] = t; return t end
 
 D.SOURCES.FILM = {
   tag   = "FILM",
+  pending = true,        -- not read in full: shown as such in the window
   short = "Film-music references",
   full  = "Present-day film-music references consulted together for the film "
        .. "composer entries: score studies and analyses from Movie Music UK, the "

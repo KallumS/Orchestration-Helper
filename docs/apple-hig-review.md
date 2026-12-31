@@ -19,7 +19,7 @@ reason, this says so rather than counting it as met.
 | **Typography: default size** | Button and chip labels 11 points. | 13 points, the Mac's default; body text was already 14. |
 | **Accessibility: control size and spacing** | Header buttons 22 tall, 6 apart; chips about 21 tall, 6 apart. | 28 points tall (Apple's Mac default), 12 apart. |
 | **Accessibility: the keyboard alone** | Search, arrows, Esc and F1; no way to reach Sources, a family or a name without the mouse. | **Tab** and **Shift+Tab** move a white ring round every button, match, family and name, scrolling to it; **Return** or **Space** presses it. |
-| **Accessibility, Color: more than colour alone** | The current view's button and the chosen match were only yellow. | Each also carries a dark bar under its label. |
+| **Accessibility, Color: more than colour alone** | The current view's button and the chosen match were only yellow. | Each also carried a dark bar under its label until 2026-12-22; now their yellow says it, by choice (0016). |
 
 ## Already met
 
@@ -66,7 +66,7 @@ layout and immersive experiences: the window has none of these.
 
 `tests/run.lua`, section *Apple's HIG Foundations*, through the headless harness,
 which now records every rectangle drawn: every string on five pages at 7:1, the
-sizes and their keys and menu, the 28-point controls 12 apart, the ink bar, and
+sizes and their keys and menu, the 28-point controls 12 apart, and
 the ring under Tab, Shift+Tab, Return, Space, Esc and typing. Each of 21 rules
 was broken on purpose and the suite failed.
 
@@ -85,7 +85,7 @@ again against this window. Measured at 100% unless it says otherwise.
 | Restrict the width of text for reading (Layout) | **fixed now** | In a wide window the page is a centred column of about a hundred characters, citations at its right edge. Seventy, the usual figure, was measured: it narrows the default window too and its closed index then needs scrolling (ADR 0010). |
 | Nothing unreachable as the window narrows; a minimum size (Layout) | **fixed now** | The header's buttons take a second row when they do not fit, instead of crowding over each other; the smallest window that opens grows with the text size (920 × 720 at 200%). A `gfx` window cannot refuse to be made smaller. |
 | Non-text contrast 3:1 (Accessibility, Color) | **fixed now** | The name and match chips had no visible edge (their fill is 1.1:1 on the ground) and the search box's edge was 1.4:1: both take `#6D7581`, 3.2:1. The scrollbar's grab was 2.6:1 on its track, now 3.6:1. The ring is 13.6:1, the fold markers 8:1 or more. |
-| Colour never alone (Accessibility, Color) | met | The chosen button and match carry the ink bar; a "Use sparingly" header says so in words; open and closed families differ by the triangle's direction. |
+| Colour never alone (Accessibility, Color) | met | By choice, the chosen button and match are told by their colour (0016); a "Use sparingly" header says so in words; open and closed families differ by the triangle's direction. |
 | Icon-only controls named (Icons, Accessibility) | **fixed now** | The Back button was a bare "<"; it now says **Back**. |
 | Hit targets (Accessibility) | met | Buttons and chips 28 tall with an edge; a family's whole band is its target. |
 | The window's title (Accessibility) | **fixed now** | "Orchestration Helper — Trombone", "— Help", "— Sources", so the Window menu and the Dock name the page. |

@@ -1,4 +1,4 @@
-# 0016. An Ableton device that runs the script on Middaw's Lua
+# 0020. An Ableton device that runs the script on Middaw's Lua
 
 Taken 2026-11-10. Stands.
 
@@ -23,3 +23,7 @@ gfx.showmenu is modal in REAPER and Middaw's Lua has no coroutines, so the frame
 The user asked for the Ableton versions to look like Ableton, and pointed to the Ableton-inspired scheme the family had tried: Starting Blocks' window themed after Live 8 on 18 September 2026 (commit 2765b0a3), neutral greys with a warm amber accent, replaced the same day by the yellow house scheme. The devices now draw in that scheme (`ableton/kit/palette.js`), with two changes so the family's rules hold: the chrome is #3E3E3E rather than #4A4A4A, because on the lighter grey a secondary word cannot reach 7:1 and still look secondary; and the buttons are light grey with dark ink, because light words on its #5E5E5E buttons reach only 5:1. The greys are neutral, as Live's are, not blue-shifted as the house scheme's.
 
 The window is the script's own and is not edited for Live. `Palette.tone` translates as it draws: the house scheme's colours one for one (each chosen so the pairs the script was checked for stay 7:1 and 3:1), its yellow and the shades made of it to the amber, any other grey made neutral at the same brightness (so a palette of its own keeps every contrast), and every other colour left as it is. The REAPER version keeps the house scheme. `kit/test/palette_suite.js` holds all of it, and was checked by breaking each rule.
+
+## 31 December 2026: no themes in Live
+
+`main` was merged in, bringing the twenty themes (0016). The device leaves `orchestration_look.lua` out of `device.json` on purpose: its colours are Live's, and the script without that file draws as it always did, with neither Theme nor Fades in its Options menu. This record was 0016 on the `ableton` branch until then; `main` had taken the number.

@@ -1520,7 +1520,7 @@ D.SOURCES.ACTOR = {
     .. "instruments reduces colour rather than adding it.",
 }
 D.SOURCES.OMT = {
-  tag="OMT", short="Open Music Theory, “Core Principles of Orchestration”",
+  tag="OMT", pending=true, short="Open Music Theory, “Core Principles of Orchestration”",
   full="Gotham et al. (eds.), 'Open Music Theory' 2e, chapter 'Core Principles of "
     .. "Orchestration' - open-access music theory textbook.",
 }
@@ -1549,7 +1549,7 @@ D.SOURCES.HUG = {
     .. "statements with attribution.",
 }
 D.SOURCES.MOD = {
-  tag="MOD", short="Present-day practice (several sources)",
+  tag="MOD", pending=true, short="Present-day practice (several sources)",
   full="Consensus of present-day orchestration references consulted together: "
     .. "the Timbre and Orchestration Resource (ACTOR Project); Orchestration "
     .. "Online; Wikipedia, 'Orchestra', 'String section', 'Brass section'; and "
@@ -1913,7 +1913,7 @@ e{ id="doubling", name="Doubling: General Principles", family="Combining", kind=
 -- STRINGS
 -- ============================================================================
 
-e{ id="violin", name="Violin", family="Strings", kind="instrument",
+e{ id="violin", name="Violin", family="Strings", kind="instrument", ratio=2,
   aliases={"violin","violins","violin i","violin ii","violins i","violins ii",
            "first violins","second violins","vn","vns","fiddle","vln"},
   summary="\"Pre-eminently a melodic instrument - the splendid sparkling soprano of "
@@ -2022,7 +2022,7 @@ e{ id="violin", name="Violin", family="Strings", kind="instrument",
   related={"strings","viola","cello","flute","oboe","clarinet","trumpet","strings_wind"},
 }
 
-e{ id="viola", name="Viola", family="Strings", kind="instrument",
+e{ id="viola", name="Viola", family="Strings", kind="instrument", ratio=2,
   aliases={"viola","violas","alto violin","vla","vlas"},
   summary="\"Of all instruments in the Orchestra the one whose excellent qualities "
        .. "have been longest misappreciated\" (Berlioz). Melody in the alto-tenor "
@@ -2109,7 +2109,7 @@ e{ id="viola", name="Viola", family="Strings", kind="instrument",
   related={"strings","violin","cello","clarinet","englishhorn","horn","bassoon"},
 }
 
-e{ id="cello", name="Violoncello", family="Strings", kind="instrument",
+e{ id="cello", name="Violoncello", family="Strings", kind="instrument", ratio=2,
   aliases={"cello","cellos","violoncello","violoncellos","vc","vlc","'cello","'cellos"},
   summary="\"A ravishing instrumental tenor, of pure, warm timbre, ecstatic or "
        .. "passionate, but always distinguished and captivating\" (Lavignac). More "
@@ -2179,7 +2179,7 @@ e{ id="cello", name="Violoncello", family="Strings", kind="instrument",
   related={"strings","doublebass","viola","bassoon","horn","clarinet","trombone"},
 }
 
-e{ id="doublebass", name="Double Bass", family="Strings", kind="instrument",
+e{ id="doublebass", name="Double Bass", family="Strings", kind="instrument", ratio=2,
   aliases={"double bass","double-bass","doublebass","double basses","basses","contrabass",
            "bass","db","cb","string bass","d. basses"},
   summary="\"Dull in tone and of little flexibility, chiefly employed in unison or in "
@@ -2283,7 +2283,7 @@ e{ id="pizzicato", name="Pizzicato", family="Strings", kind="technique",
 -- WOODWIND
 -- ============================================================================
 
-e{ id="flute", name="Flute", family="Woodwind", kind="instrument",
+e{ id="flute", name="Flute", family="Woodwind", kind="instrument", ratio=1,
   aliases={"flute","flutes","fl","concert flute","transverse flute"},
   summary="\"Cold in quality, specially suitable, in the major key, to melodies of "
        .. "light and graceful character; in the minor key, to slight touches of "
@@ -2466,7 +2466,7 @@ e{ id="altoflute", name="Alto Flute (Bass Flute)", family="Woodwind", kind="inst
   related={"flute","woodwind","piccolo"},
 }
 
-e{ id="oboe", name="Oboe", family="Woodwind", kind="instrument",
+e{ id="oboe", name="Oboe", family="Woodwind", kind="instrument", ratio=1,
   aliases={"oboe","oboes","ob","hautbois"},
   summary="\"Artless and gay in the major, pathetic and sad in the minor.\" First of "
        .. "all a melodic instrument, valued for tone quality rather than brilliant "
@@ -2620,7 +2620,7 @@ e{ id="englishhorn", name="English Horn (Cor Anglais)", family="Woodwind", kind=
   related={"oboe","woodwind","viola","cello","horn","bassclarinet"},
 }
 
-e{ id="clarinet", name="Clarinet", family="Woodwind", kind="instrument",
+e{ id="clarinet", name="Clarinet", family="Woodwind", kind="instrument", ratio=1,
   aliases={"clarinet","clarinets","cl","clarinette","klarinette","b flat clarinet",
            "a clarinet"},
   summary="\"Pliable and expressive, suitable, in the major, to melodies of a joyful "
@@ -2800,7 +2800,7 @@ e{ id="bassclarinet", name="Bass Clarinet", family="Woodwind", kind="instrument"
   related={"clarinet","woodwind","bassoon","contrabassoon","cello","doublebass","trombone"},
 }
 
-e{ id="bassoon", name="Bassoon", family="Woodwind", kind="instrument",
+e{ id="bassoon", name="Bassoon", family="Woodwind", kind="instrument", ratio=1,
   aliases={"bassoon","bassoons","fagotto","fagott","fag","bsn","bn"},
   summary="\"In the major, an atmosphere of senile mockery; a sad, ailing quality in "
        .. "the minor.\" The bass of the oboe group, and - with the horn - one of the two "
@@ -2942,7 +2942,7 @@ e{ id="contrabassoon", name="Contrabassoon", family="Woodwind", kind="instrument
 -- BRASS
 -- ============================================================================
 
-e{ id="horn", name="Horn", family="Brass", kind="instrument",
+e{ id="horn", name="Horn", family="Brass", kind="instrument", ratio=2,
   aliases={"horn","horns","french horn","french horns","hn","hns","cor","waldhorn",
            "corno","f horn"},
   summary="\"The tone of this instrument is soft, poetical, and full of beauty. In the "
@@ -3066,7 +3066,7 @@ e{ id="horn", name="Horn", family="Brass", kind="instrument",
            "wind_brass","blend"},
 }
 
-e{ id="trumpet", name="Trumpet", family="Brass", kind="instrument",
+e{ id="trumpet", name="Trumpet", family="Brass", kind="instrument", ratio=4,
   aliases={"trumpet","trumpets","tpt","tpts","tromba","clarino","alto trumpet",
            "small trumpet","bass trumpet"},
   summary="\"Clear and fairly penetrating in tone, stirring and rousing in forte "
@@ -3183,7 +3183,7 @@ e{ id="cornet", name="Cornet", family="Brass", kind="instrument",
   related={"trumpet","brass","tuba"},
 }
 
-e{ id="trombone", name="Trombone", family="Brass", kind="instrument",
+e{ id="trombone", name="Trombone", family="Brass", kind="instrument", ratio=4,
   aliases={"trombone","trombones","tbn","posaune","sackbut","bass trombone",
            "tenor trombone","alto trombone","trb"},
   summary="\"Dark and threatening in the deepest register, brilliant and triumphant in "
@@ -3266,7 +3266,7 @@ e{ id="trombone", name="Trombone", family="Brass", kind="instrument",
   related={"brass","tuba","horn","trumpet","bassoon","cello","wind_brass"},
 }
 
-e{ id="tuba", name="Tuba", family="Brass", kind="instrument",
+e{ id="tuba", name="Tuba", family="Brass", kind="instrument", ratio=4,
   aliases={"tuba","tubas","bass tuba","contrabass tuba","wagner tuba","wagner tubas",
            "tuben","ophicleide"},
   summary="\"Thick and rough in quality, less characteristic than the trombone, but "

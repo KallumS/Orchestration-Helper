@@ -17,7 +17,7 @@ project, and its least obvious rule is the easiest to break.
 Read `MUSIC-THEORY.md` for the theory the data files are instances of — the
 principles, the disagreements between sources, and the wider harmony, counterpoint
 and form vocabulary those sources assume.
-Read `docs/adr/` **before changing anything structural or editorial.** Thirteen
+Read `docs/adr/` **before changing anything structural or editorial.** Nineteen
 decision records, one per choice that would be expensive to reverse or that someone
 would otherwise undo by accident because the reason is not visible in the code. Each
 says what it cost and what it rules out. The session log is the narrative; an ADR
@@ -32,7 +32,9 @@ new row. A decision reversible in an afternoon with no consequences does not nee
 The script has no build step and no linter (the Mac app has one, below).
 
 ```bash
-lua5.4 tests/run.lua              # the whole suite (219 checks); exits non-zero on failure
+tests/all.sh                      # everything, in parallel (LUA=path if lua5.4 isn't on PATH)
+lua5.4 tests/run.lua              # the main suite (281 checks); exits non-zero on failure
+lua5.4 tests/run.lua search       # one part: rest, search, compare, saved, 760x680, 470x380, 1400x900
 lua5.4 tests/audit-aliases.lua    # report search keys claimed by >1 entry
 lua5.4 tests/audit-sources.lua    # citation coverage per source tag
 luac5.4 -p 'Orchestration Helper.lua'   # syntax check without running
@@ -49,7 +51,7 @@ job does, then `sim "$PWD/Orchestration Helper.lua" 8 trombone "" @close ""`.
 
 A fresh container has no Lua: `apt-get install -y lua5.4`.
 
-The suite has no per-test filter. To run one scenario, drive the harness
+Below a part there is no filter. To run one scenario, drive the harness
 directly — this is the normal way to investigate behaviour without REAPER:
 
 ```lua
@@ -168,26 +170,48 @@ and silently do nothing.
 
 ### Search ranking
 
-`KEYS` is a flat list of `{key, words, entry, pen}` built at load from each
-entry's name, id, aliases and family. Lower score wins; ties break
-alphabetically. Tiers: exact 0, key-starts-with-query 10, query-starts-with-key
-24 (only if the key is ≥60% of the query), key-contains-query 30, all-query-words
-present 34, edit distance ≤2 → 40+d.
+(ADR 0017.) `KEYS` is a flat list of `{key, words, entry, pen}` built at load from
+each entry's name, id, aliases and family. Lower score wins; ties break
+alphabetically. The tiers are listed above `search()`: names (exact 0, prefix 10,
+query-starts-with-key 24, contains 30, all words 34), then the entries' text
+(heading 50, label 52, fact or summary 54, detail 56), then the middle of a name,
+then typos, then half-typed words in the text.
 
-`pen` is added to every tier. Family keys carry `pen = 25` so typing `strings`
-lands on String Section rather than whichever instrument of that family sorts
-first. **Both details matter** — removing either reintroduces a real bug (see the
-session log).
+- **The text is read before a typo is guessed at**, and only when the query names
+  nothing. Otherwise "mute" is a misspelt flute. The exception: a name one typo
+  away wins when the words as typed appear nowhere in the text ("bels").
+- `pen` is added to every tier. Family keys carry `pen = 25` so typing `strings`
+  lands on String Section rather than whichever instrument of that family sorts
+  first. Removing it reintroduces a real bug (see the session log).
+- `passages()` stems every heading, item, fact and summary once, on the first
+  search that needs it. Do not rebuild it per keystroke.
+- `SYNONYMS` holds translations and abbreviations only ("con sordino"). A word
+  that merely *suggests* another is an editorial claim and needs a cited entry.
+- A match found in the text says where (`st.why`, "Found under …").
 
-If nothing matches by name, a fallback searches `en.haystack`, a flattened
-lowercase copy of the entry's prose precomputed at load. Do not rebuild it per
-keystroke.
+**Accents**: `fold`/`foldw` drop them, so an alias needs no accented twin. The
+query is UTF-8 and `st.caret` counts bytes: step it with `char_before` and
+`char_after`, never by one.
 
 ### Reverse links
 
 Composer entries carry `instruments = {ids}`. At load the script inverts this
 into `target.composers`, which renders as the "Composers noted for it" chip row
 on instrument pages. Write the association once, in the composer entry.
+
+### Comparing (ADR 0018)
+
+"oboe vs clarinet", or **Compare With…** on an instrument's page. Views `pick` and
+`compare` (`st.entry`, `st.other`); `st.history` holds `{id}` or `{id, id}`.
+Everything shown is an existing cited item, a fact, or the `ratio` sum. A label
+abbreviation the matcher doesn't know goes in `NAMES`.
+
+### Favourites and recent (ADR 0019)
+
+`saved.favourites` and `saved.recent` hold page keys (`page_key()`: an id, or a
+sorted `id/id`), each stored in `ExtState` under its own name. `note_recent()` runs
+every frame and records a page after `RECENT_AFTER` seconds. **Entry ids are in
+people's settings now: don't rename one.** Unknown ids are kept, not shown.
 
 ### Two databases, merged at load (ADR 0003)
 
@@ -249,7 +273,7 @@ this is `gfx` (`docs/apple-hig-review.md` is the page-by-page review):
 - **Text Size** 100/125/150/200%: `TEXTSIZE` indexes `TEXT_SIZES`, and
   `rescale()` sets `SCALE = RETINA * size` and remakes the fonts. Everything is
   measured through `S()`, so **every new size goes through `S()`** or it will not
-  grow. Ctrl/Cmd with `=` `-` `0` in `handle_keys`, and the **Text Size** button's
+  grow. Ctrl/Cmd with `=` `-` `0` in `handle_keys`, and the **Options** button's
   `gfx.showmenu`. Saved as a percentage under `textsize`.
 - **Controls 28 tall, 12 apart**: header buttons (laid out in `top_geometry`,
   `g.buttons`), match chips and name chips. Their labels are `F.SUB` (13).
@@ -259,7 +283,7 @@ this is `gfx` (`docs/apple-hig-review.md` is the page-by-page review):
   drawn. A new clickable thing gets a key, a `ring` call and a place in
   `build_focus`, or Tab cannot reach it. Return or Space presses; Esc and typing
   drop the ring; a click clears it.
-- **A chosen control** gets `chosen_bar` as well as the accent.
+- **A chosen control** gets the accent, with no bar under it (ADR 0016).
 - **Clicks wait 0.25 s after the menu closes** (`st.menu_closed`): a modal
   menu's click can come back late.
 
@@ -313,6 +337,7 @@ e{ id="trombone", name="Trombone", family="Brass", kind="instrument",
    },
    instruments={"strings","harp"},              -- composers only; drives reverse links
    related={"tuba","horn"},                     -- clickable "See also"
+   ratio=4,                                     -- balance ratio, only where IDIO gives one
 }
 ```
 
@@ -399,6 +424,10 @@ tool is for. Rules 2, 3, 4 and 6 have decision records — ADRs 0004, 0006, 0005
      full *Open Music Theory* was supplied and did **not** contain its
      orchestration chapter, so `OMT` is still un-upgradable.
 
+   Their `SOURCES` records carry `pending = true`, which marks them on the Sources
+   page and adds "· Pending" to any item resting on nothing else. Remove the flag
+   only when the full text has been read and the claims re-verified.
+
    `tests/audit-sources.lua` prints the coverage, which is the fastest way to see
    where the evidence is thin. It separates `WP` from the rest: Wikipedia *was*
    read in full and simply has no pages, so its 48 tag-only citations are a
@@ -455,6 +484,16 @@ tool is for. Rules 2, 3, 4 and 6 have decision records — ADRs 0004, 0006, 0005
   substring search, and section headers are drawn upper-cased. Cap the output of
   any dump: accumulating 70 frames of a long page prints thousands of lines.
 
+## Themes and fades
+
+The window is drawn in one of twenty themes, chosen in Options → Theme (0016),
+and what a click changes fades. `orchestration_look.lua` holds both.
+`M.set(theme)` and `M.turn(0xRRGGBB)` are the themes: colours stay written in
+the house scheme and are turned as they're used, so **every new colour goes
+through `turn`**. `KT_HOST` set by the host (Kalibre) means it does both
+itself. The code is the same in the whole family: change it everywhere or
+nowhere.
+
 ## The Ableton device (branch `ableton`)
 
 `ableton/` is Orchestration Helper as a Max for Live MIDI effect, for Live 12.1 or later (it runs on Max 9's JavaScript, in a `[v8ui]`). It is on this branch only: `ableton` is `main` with the device added, so REAPER work goes on `main` and is merged in (`git merge main`). `ableton/README.md` is the musician's guide to it.
@@ -465,5 +504,6 @@ tool is for. Rules 2, 3, 4 and 6 have decision records — ADRs 0004, 0006, 0005
 - **The kit is shared.** `ableton/kit/` is the same in all eighteen family repositories with a device: change it in one, copy it to all, rebuild and test each. `ableton/kit/runtime/` is Middaw's `runtime/`, copied unchanged - fix Middaw, then copy. `ableton/kit/VENDORED.md` has the commits.
 - **Not yet opened in Live.** Everything is tested against stand-ins for Max and the Live Object Model; say so rather than claim it works in Live.
 - **The device runs `Orchestration Helper.lua` and its two data files unchanged** on Middaw's Lua, with REAPER's `gfx` and `reaper` tables supplied by `ableton/kit/lua_device.js`. Same rule as the Mac app's `host.c`: **a new `gfx` or `reaper` call in the script needs a function there too** (in every kit), or the device stops with an error.
+- **`orchestration_look.lua` is left out of `device.json` on purpose** (0020): the colours are Live's, so the device has no themes or fades.
 - Keys reach the script only while the device's window has focus, through Max's `[key]`.
 - **The colours are Live's**: `ableton/kit/palette.js`, after Ableton Live 8's default theme (Starting Blocks' experiment of 18 September 2026, commit 2765b0a3): neutral greys, an amber accent, every word 7:1, ink on every button. `Palette.tone` translates the script's colours as the window draws: the house scheme's one for one, its yellow to the amber, any other grey made neutral at the same brightness, other colours left alone. So nothing in the script changes for Live, and a new house colour in it needs a line in `HOUSE`. `kit/test/palette_suite.js` (run by `tests/test_device.js`) holds the contrast. The REAPER version keeps the house scheme.
