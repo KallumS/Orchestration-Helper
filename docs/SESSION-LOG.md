@@ -1023,8 +1023,9 @@ on them.
   and shows such runs as *cancelled*, not failed. It builds on `macos-26` now. A
   cancelled run may also only mean that no Mac was free: read its annotations.
 
-Left undone, on purpose: no release (`index.xml` still offers 1.3), no copy sent to
-Kalibre, and the review's search by intention ("colder strings"), which needs new
+Published on ReaPack as 1.4 on 31 December, before anyone had tried it in REAPER.
+
+Left undone, on purpose: the review's search by intention ("colder strings"), which needs new
 cited content and not only code.
 
 ## 7. What is not done
