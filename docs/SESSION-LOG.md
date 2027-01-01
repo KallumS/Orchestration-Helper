@@ -1025,6 +1025,19 @@ on them.
 
 Published on ReaPack as 1.4 on 31 December, before anyone had tried it in REAPER.
 
+**In Kalibre** it went in as 1.1.14 (pull request 80) and reached Kalibre's
+`main` with pull request 83 on 1 January 2027, in a version numbered 1.1.17. It
+isn't in a Kalibre release yet. There, favourites and recent pages are the same in
+every song: Kalibre keeps them in files of its own, and this script is unchanged.
+In REAPER they are kept by the script, as 0019 says.
+
+**Comparing needs "vs"**, "compare X with Y" or the button. "flute and oboe" is a
+search, and opens Woodwind. ReaPack's 1.4 note first gave that as its example; it
+was corrected without a new version.
+
+Not done: nobody has tried 1.4 by hand, in REAPER or in Kalibre. Item 109 in
+Kalibre's `docs/sessions/2026-12-14-juce-gone.md` says what to try there.
+
 Left undone, on purpose: the review's search by intention ("colder strings"), which needs new
 cited content and not only code.
 
